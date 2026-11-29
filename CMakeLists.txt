@@ -243,6 +243,13 @@ if(NOT ZMQ_USE_GNUTLS)
   endif()
 endif()
 
+if(CMAKE_SYSTEM_NAME MATCHES "QNX")
+  # QNX hides POSIX/BSD declarations (sockaddr_in6, pthread_mutexattr_settype, strlcpy, ...) in strict -std
+  # modes unless _QNX_SOURCE is defined. Set it before the configure checks below so they see the same API.
+  add_definitions(-D_QNX_SOURCE)
+  list(APPEND CMAKE_REQUIRED_DEFINITIONS -D_QNX_SOURCE)
+endif()
+
 if(NOT MSVC)
   option(WITH_LIBBSD "Use libbsd instead of builtin strlcpy" ON)
   if(WITH_LIBBSD)
