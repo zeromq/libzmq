@@ -149,6 +149,12 @@ avoid having them enabled.
     wget https://download.opensuse.org/repositories/network:/messaging:/zeromq:/release-stable/Debian_9.0/Release.key -O- | sudo apt-key add
     apt-get install libzmq3-dev
 
+#### Example: openSUSE Tumbleweed latest release, no DRAFT apis
+
+    sudo zypper addrepo https://download.opensuse.org/repositories/network:/messaging:/zeromq:/release-stable/openSUSE_Tumbleweed/network:messaging:zeromq:release-stable.repo
+    sudo zypper --gpg-auto-import-keys refresh
+    sudo zypper install zeromq-devel
+
 ### OSX
 
 For OSX users, packages are available via brew.
