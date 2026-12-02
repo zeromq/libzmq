@@ -483,6 +483,9 @@ int zmq::zmtp_engine_t::produce_pong_message (msg_t *msg_)
 
 int zmq::zmtp_engine_t::process_heartbeat_message (msg_t *msg_)
 {
+    if (io_error ())
+        return 0;
+
     if (msg_->is_ping ()) {
         // 16-bit TTL + \4PING == 7
         const size_t ping_ttl_len = msg_t::ping_cmd_name_size + 2;

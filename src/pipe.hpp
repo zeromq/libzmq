@@ -89,6 +89,10 @@ class pipe_t ZMQ_FINAL : public object_t,
     //  Flush the messages downstream.
     void flush ();
 
+    //  Reset outbound active flag when the writer detaches while the pipe
+    //  is kept across reconnection.
+    void reset_out_active ();
+
     //  Temporarily disconnects the inbound message stream and drops
     //  all the messages on the fly. Causes 'hiccuped' event to be generated
     //  in the peer.

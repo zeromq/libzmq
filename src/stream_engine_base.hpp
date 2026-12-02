@@ -98,6 +98,7 @@ class stream_engine_base_t : public io_object_t, public i_engine
     void reset_pollout () { io_object_t::reset_pollout (_handle); }
     void set_pollout () { io_object_t::set_pollout (_handle); }
     void set_pollin () { io_object_t::set_pollin (_handle); }
+    bool io_error () const { return _io_error; }
     session_base_t *session () { return _session; }
     socket_base_t *socket () { return _socket; }
 

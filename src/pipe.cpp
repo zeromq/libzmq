@@ -256,6 +256,12 @@ void zmq::pipe_t::flush ()
         send_activate_read (_peer);
 }
 
+void zmq::pipe_t::reset_out_active ()
+{
+    if (_state == active)
+        _out_active = true;
+}
+
 void zmq::pipe_t::process_activate_read ()
 {
     if (!_in_active && (_state == active || _state == waiting_for_delimiter)) {
