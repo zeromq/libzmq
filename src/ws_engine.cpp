@@ -972,6 +972,9 @@ int zmq::ws_engine_t::produce_pong_message (msg_t *msg_)
 
 int zmq::ws_engine_t::process_command_message (msg_t *msg_)
 {
+    if (io_error ())
+        return 0;
+
     if (msg_->is_ping ()) {
         _next_msg = static_cast<int (stream_engine_base_t::*) (msg_t *)> (
           &ws_engine_t::produce_pong_message);

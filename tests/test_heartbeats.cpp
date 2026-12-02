@@ -384,6 +384,77 @@ void test_setsockopt_heartbeat_ttl_near_zero ()
     test_setsockopt_heartbeat_success (deciseconds_per_millisecond - 1);
 }
 
+static void set_heartbeats (void *socket_, int ivl_, int timeout_)
+{
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (socket_, ZMQ_HEARTBEAT_IVL, &ivl_, sizeof (ivl_)));
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_setsockopt (socket_, ZMQ_HEARTBEAT_TIMEOUT,
+                                               &timeout_, sizeof (timeout_)));
+}
+
+//  Receive whatever is queued on socket_, waiting up to timeout_ms_ for
+//  each message. Returns the number of messages received.
+static int drain (void *socket_, int timeout_ms_)
+{
+    char buffer[256];
+    int received = 0;
+    zmq_pollitem_t item = {socket_, 0, ZMQ_POLLIN, 0};
+    while (zmq_poll (&item, 1, timeout_ms_) > 0) {
+        TEST_ASSERT_SUCCESS_ERRNO (
+          zmq_recv (socket_, buffer, sizeof (buffer), ZMQ_DONTWAIT));
+        received++;
+    }
+    return received;
+}
+
+//  The publisher goes away while the subscriber's pipe is at RCVHWM. The
+//  subscriber keeps the engine alive to deliver the input it has already
+//  read, with the connection gone. Neither its heartbeat timer nor a PING
+//  in that buffered input may try to write to the dead connection (it used
+//  to fail with "Assertion failed: !_io_error" in out_event).
+void test_heartbeat_peer_gone_while_rcvhwm_full ()
+{
+    char my_endpoint[MAX_SOCKET_STRING];
+    const int sub_hwm = 10;
+    const int pub_hwm = 1000;
+    const int rcvbuf = 65536;
+
+    void *pub = test_context_socket (ZMQ_PUB);
+    set_heartbeats (pub, 5, 1000);
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (pub, ZMQ_SNDHWM, &pub_hwm, sizeof (pub_hwm)));
+    bind_loopback_ipv4 (pub, my_endpoint, sizeof my_endpoint);
+
+    void *sub = test_context_socket (ZMQ_SUB);
+    set_heartbeats (sub, 10, 1000);
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (sub, ZMQ_RCVHWM, &sub_hwm, sizeof (sub_hwm)));
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (sub, ZMQ_RCVBUF, &rcvbuf, sizeof (rcvbuf)));
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_setsockopt (sub, ZMQ_SUBSCRIBE, "", 0));
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_connect (sub, my_endpoint));
+    msleep (SETTLE_TIME);
+
+    //  Bursts with pauses, so the publisher's PINGs end up in the input the
+    //  subscriber has read but not yet delivered.
+    char payload[64];
+    memset (payload, 'x', sizeof payload);
+    for (int burst = 0; burst < 4; burst++) {
+        for (int i = 0; i < 40; i++)
+            zmq_send (pub, payload, sizeof payload, ZMQ_DONTWAIT);
+        msleep (15);
+    }
+
+    //  The connection closes while the subscriber isn't reading; give its
+    //  heartbeat timer a few intervals to fire.
+    test_context_socket_close (pub);
+    msleep (80);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_INT (sub_hwm, drain (sub, 50));
+
+    test_context_socket_close (sub);
+}
+
 int main (void)
 {
     //  The test cases are very long-running. The default timeout of 60 seconds
@@ -404,6 +475,8 @@ int main (void)
     RUN_TEST (test_setsockopt_heartbeat_ttl_max);
     RUN_TEST (test_setsockopt_heartbeat_ttl_more_than_max_fails);
     RUN_TEST (test_setsockopt_heartbeat_ttl_near_zero);
+
+    RUN_TEST (test_heartbeat_peer_gone_while_rcvhwm_full);
 
     RUN_TEST (test_heartbeat_notimeout_dealer_router);
     RUN_TEST (test_heartbeat_notimeout_req_rep);

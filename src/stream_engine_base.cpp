@@ -247,6 +247,10 @@ bool zmq::stream_engine_base_t::in_event_internal ()
     if (_input_stopped) {
         rm_fd (_handle);
         _io_error = true;
+        if (_has_heartbeat_timer) {
+            cancel_timer (heartbeat_ivl_timer_id);
+            _has_heartbeat_timer = false;
+        }
         return true; // TODO or return false in this case too?
     }
 
