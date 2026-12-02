@@ -226,6 +226,11 @@ void zmq::session_base_t::clean_pipes ()
     _pipe->rollback ();
     _pipe->flush ();
 
+    //  The detached engine is no longer waiting for write_activated;
+    //  clear stale write-suspended state so a reconnected engine does
+    //  not receive a spurious restart_input().
+    _pipe->reset_out_active ();
+
     //  Remove any half-read message from the in pipe.
     while (_incomplete_in) {
         msg_t msg;

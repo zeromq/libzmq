@@ -407,6 +407,79 @@ static int drain (void *socket_, int timeout_ms_)
     return received;
 }
 
+struct publisher_t
+{
+    void *socket;
+    void *stop;
+};
+
+static void publish_until_stopped (void *arg_)
+{
+    publisher_t *const publisher = static_cast<publisher_t *> (arg_);
+    char payload[64];
+    memset (payload, 'x', sizeof payload);
+    for (int sent = 1; zmq_atomic_counter_value (publisher->stop) == 0;
+         sent++) {
+        zmq_send (publisher->socket, payload, sizeof payload, ZMQ_DONTWAIT);
+        //  Enough to keep the subscriber's pipe full, without starving the
+        //  I/O threads on slow runs (e.g. under valgrind).
+        if (sent % 100 == 0)
+            msleep (1);
+    }
+}
+
+//  A subscriber whose receive pipe is at RCVHWM stops reading, so it misses
+//  the heartbeat replies, times out and reconnects. The session keeps the
+//  same pipe for the new connection. When the application then reads, the
+//  pipe's write activation must not reach the new engine as if it had
+//  stopped reading too (it used to fail with "Assertion failed:
+//  _input_stopped" in restart_input), and messages must keep flowing.
+void test_heartbeat_timeout_reconnect_with_full_rcvhwm ()
+{
+    char my_endpoint[MAX_SOCKET_STRING];
+    const int hwm = 100;
+
+    //  The timeout only has to expire while the subscriber isn't reading;
+    //  keep it well above the time a heartbeat round trip takes on slow runs.
+    void *pub = test_context_socket (ZMQ_PUB);
+    set_heartbeats (pub, 100, 300);
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (pub, ZMQ_SNDHWM, &hwm, sizeof (hwm)));
+    bind_loopback_ipv4 (pub, my_endpoint, sizeof my_endpoint);
+
+    void *sub = test_context_socket (ZMQ_SUB);
+    set_heartbeats (sub, 100, 300);
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (sub, ZMQ_RCVHWM, &hwm, sizeof (hwm)));
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_setsockopt (sub, ZMQ_SUBSCRIBE, "", 0));
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_connect (sub, my_endpoint));
+
+    //  Publish continuously; the subscriber doesn't read at first, so its
+    //  pipe fills, its heartbeat times out and it reconnects.
+    publisher_t publisher = {pub, zmq_atomic_counter_new ()};
+    void *thread = zmq_threadstart (publish_until_stopped, &publisher);
+    msleep (1500);
+
+    int received = 0;
+    char buffer[256];
+    zmq_pollitem_t item = {sub, 0, ZMQ_POLLIN, 0};
+    void *watch = zmq_stopwatch_start ();
+    while (received < 500 && zmq_stopwatch_intermediate (watch) < 30000000)
+        if (zmq_poll (&item, 1, 100) > 0
+            && zmq_recv (sub, buffer, sizeof buffer, ZMQ_DONTWAIT) >= 0)
+            received++;
+    zmq_stopwatch_stop (watch);
+
+    zmq_atomic_counter_inc (publisher.stop);
+    zmq_threadclose (thread);
+    zmq_atomic_counter_destroy (&publisher.stop);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_INT (500, received);
+
+    test_context_socket_close (sub);
+    test_context_socket_close (pub);
+}
+
 //  The publisher goes away while the subscriber's pipe is at RCVHWM. The
 //  subscriber keeps the engine alive to deliver the input it has already
 //  read, with the connection gone. Neither its heartbeat timer nor a PING
@@ -476,6 +549,7 @@ int main (void)
     RUN_TEST (test_setsockopt_heartbeat_ttl_more_than_max_fails);
     RUN_TEST (test_setsockopt_heartbeat_ttl_near_zero);
 
+    RUN_TEST (test_heartbeat_timeout_reconnect_with_full_rcvhwm);
     RUN_TEST (test_heartbeat_peer_gone_while_rcvhwm_full);
 
     RUN_TEST (test_heartbeat_notimeout_dealer_router);
