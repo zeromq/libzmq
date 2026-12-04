@@ -6,6 +6,11 @@
 #include "testutil_unity.hpp"
 #include "testutil_monitoring.hpp"
 
+#ifndef ZMQ_HAVE_WINDOWS
+#include <errno.h>
+#include <fcntl.h>
+#endif
+
 #include <unity.h>
 
 // test behavior with (mostly) default values
@@ -295,21 +300,45 @@ static bool tcp_self_connection_possible ()
     const fd_t s = socket (AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == retired_fd)
         return false;
+#ifdef ZMQ_HAVE_WINDOWS
+    u_long nonblocking = 1;
+    const bool unblocked = ioctlsocket (s, FIONBIO, &nonblocking) == 0;
+#else
+    const bool unblocked =
+      fcntl (s, F_SETFL, fcntl (s, F_GETFL, 0) | O_NONBLOCK) == 0;
+#endif
     struct sockaddr_in addr;
     memset (&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl (INADDR_LOOPBACK);
 #ifdef ZMQ_HAVE_WINDOWS
-    int addr_len = sizeof addr;
+    int addr_len = sizeof addr, err_len = sizeof (int);
 #else
-    socklen_t addr_len = sizeof addr;
+    socklen_t addr_len = sizeof addr, err_len = sizeof (int);
 #endif
-    const bool connected =
-      bind (s, reinterpret_cast<struct sockaddr *> (&addr), sizeof addr) == 0
+    bool connected =
+      unblocked
+      && bind (s, reinterpret_cast<struct sockaddr *> (&addr), sizeof addr) == 0
       && getsockname (s, reinterpret_cast<struct sockaddr *> (&addr), &addr_len)
-           == 0
-      && connect (s, reinterpret_cast<struct sockaddr *> (&addr), sizeof addr)
            == 0;
+    if (connected
+        && connect (s, reinterpret_cast<struct sockaddr *> (&addr), sizeof addr)
+             != 0) {
+#ifdef ZMQ_HAVE_WINDOWS
+        const bool in_progress = WSAGetLastError () == WSAEWOULDBLOCK;
+#else
+        const bool in_progress = errno == EINPROGRESS;
+#endif
+        //  Bounded wait, so that a stack dropping the SYN skips the test
+        //  instead of hitting the test timeout.
+        zmq_pollitem_t item = {NULL, s, ZMQ_POLLOUT, 0};
+        int err = 0;
+        connected = in_progress && zmq_poll (&item, 1, 100) == 1
+                    && getsockopt (s, SOL_SOCKET, SO_ERROR,
+                                   reinterpret_cast<char *> (&err), &err_len)
+                         == 0
+                    && err == 0;
+    }
     close (s);
     return connected;
 }
