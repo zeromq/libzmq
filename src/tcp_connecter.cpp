@@ -3,6 +3,7 @@
 #include "precompiled.hpp"
 #include <new>
 #include <string>
+#include <string.h>
 
 #include "macros.hpp"
 #include "tcp_connecter.hpp"
@@ -34,6 +35,35 @@
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
+
+static bool is_self_connection (zmq::fd_t fd_)
+{
+    struct sockaddr_storage local, remote;
+    if (zmq::get_socket_address (fd_, zmq::socket_end_local, &local) == 0
+        || zmq::get_socket_address (fd_, zmq::socket_end_remote, &remote) == 0
+        || local.ss_family != remote.ss_family)
+        return false;
+
+    if (local.ss_family == AF_INET) {
+        const struct sockaddr_in *l =
+          reinterpret_cast<const struct sockaddr_in *> (&local);
+        const struct sockaddr_in *r =
+          reinterpret_cast<const struct sockaddr_in *> (&remote);
+        return l->sin_port == r->sin_port
+               && l->sin_addr.s_addr == r->sin_addr.s_addr;
+    }
+    if (local.ss_family == AF_INET6) {
+        const struct sockaddr_in6 *l =
+          reinterpret_cast<const struct sockaddr_in6 *> (&local);
+        const struct sockaddr_in6 *r =
+          reinterpret_cast<const struct sockaddr_in6 *> (&remote);
+        return l->sin6_port == r->sin6_port
+               && l->sin6_scope_id == r->sin6_scope_id
+               && memcmp (&l->sin6_addr, &r->sin6_addr, sizeof l->sin6_addr)
+                    == 0;
+    }
+    return false;
+}
 
 zmq::tcp_connecter_t::tcp_connecter_t (class io_thread_t *io_thread_,
                                        class session_base_t *session_,
@@ -87,6 +117,15 @@ void zmq::tcp_connecter_t::out_event ()
 
     //  Handle the error condition by attempt to reconnect.
     if (fd == retired_fd || !tune_socket (fd)) {
+        close ();
+        add_reconnect_timer ();
+        return;
+    }
+
+    //  Connecting to an unused port in the local ephemeral range can end up
+    //  connected to itself (#4588). Close it and schedule a reconnect.
+    if (is_self_connection (fd)) {
+        _s = fd;
         close ();
         add_reconnect_timer ();
         return;
