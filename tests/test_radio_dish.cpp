@@ -101,6 +101,50 @@ void test_long_group ()
     test_context_socket_close (radio);
 }
 
+//  A dish that falls behind leaves its session holding a message it has to
+//  push again later, and that retry must not touch the group frame again
+void test_empty_group_hwm ()
+{
+    size_t len = MAX_SOCKET_STRING;
+    char my_endpoint[MAX_SOCKET_STRING];
+
+    void *radio = test_context_socket (ZMQ_RADIO);
+    bind_loopback (radio, false, my_endpoint, len);
+
+    void *dish = test_context_socket (ZMQ_DISH);
+
+    int rcvhwm = 2;
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (dish, ZMQ_RCVHWM, &rcvhwm, sizeof (int)));
+
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_connect (dish, my_endpoint));
+
+    //  An empty group is what leaves the group of the body message
+    //  starting with a zero byte
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_join (dish, ""));
+
+    msleep (SETTLE_TIME);
+
+    //  More messages than the dish pipe can hold
+    for (int count = 0; count < 10; count++)
+        msg_send_expect_success (radio, "", "Godfather");
+
+    msleep (SETTLE_TIME);
+
+    //  Draining the dish lets the session resume the stalled message
+    for (int count = 0; count < 10; count++) {
+        zmq_msg_t msg;
+        TEST_ASSERT_SUCCESS_ERRNO (zmq_msg_init (&msg));
+        if (zmq_msg_recv (&msg, dish, ZMQ_DONTWAIT) == -1)
+            TEST_ASSERT_EQUAL_INT (EAGAIN, zmq_errno ());
+        TEST_ASSERT_SUCCESS_ERRNO (zmq_msg_close (&msg));
+        msleep (SETTLE_TIME / 4);
+    }
+
+    test_context_socket_close (dish);
+    test_context_socket_close (radio);
+}
+
 void test_join_too_long_fails ()
 {
     void *dish = test_context_socket (ZMQ_DISH);
@@ -519,6 +563,7 @@ int main (void)
     RUN_TEST (test_leave_unjoined_fails);
     RUN_TEST (test_join_too_long_fails);
     RUN_TEST (test_long_group);
+    RUN_TEST (test_empty_group_hwm);
     RUN_TEST (test_join_twice_fails);
     RUN_TEST (test_radio_bind_fails_ipv4);
     RUN_TEST (test_radio_bind_fails_ipv6);

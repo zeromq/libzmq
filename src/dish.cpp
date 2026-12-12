@@ -244,20 +244,21 @@ int zmq::dish_session_t::push_msg (msg_t *msg_)
         errno_assert (rc == 0);
         return 0;
     }
-    const char *group_setting = msg_->group ();
-    int rc;
-    if (group_setting[0] != 0)
-        goto has_group;
+    if (_state == body) {
+        //  Set the message group
+        int rc = msg_->set_group (static_cast<char *> (_group_msg.data ()),
+                                  _group_msg.size ());
+        errno_assert (rc == 0);
 
-    //  Set the message group
-    rc = msg_->set_group (static_cast<char *> (_group_msg.data ()),
-                          _group_msg.size ());
-    errno_assert (rc == 0);
+        //  We set the group, so we don't need the group_msg anymore
+        rc = _group_msg.close ();
+        errno_assert (rc == 0);
 
-    //  We set the group, so we don't need the group_msg anymore
-    rc = _group_msg.close ();
-    errno_assert (rc == 0);
-has_group:
+        //  The engine pushes the same message again when the pipe is
+        //  full, and by then the group frame is gone
+        _state = body_group_set;
+    }
+
     //  Thread safe socket doesn't support multipart messages
     if ((msg_->flags () & msg_t::more) == msg_t::more) {
         errno = EFAULT;
@@ -265,7 +266,7 @@ has_group:
     }
 
     //  Push message to dish socket
-    rc = session_base_t::push_msg (msg_);
+    const int rc = session_base_t::push_msg (msg_);
 
     if (rc == 0)
         _state = group;
