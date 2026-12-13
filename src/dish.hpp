@@ -82,7 +82,8 @@ class dish_session_t ZMQ_FINAL : public session_base_t
     enum
     {
         group,
-        body
+        body,
+        body_group_set
     } _state;
 
     msg_t _group_msg;
