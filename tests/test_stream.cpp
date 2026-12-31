@@ -108,8 +108,8 @@ static void test_stream_to_dealer ()
     }
 
     //  First two bytes are major and minor version numbers.
-    TEST_ASSERT_EQUAL_INT (3, buffer[0]); //  ZMTP/3.1
-    TEST_ASSERT_EQUAL_INT (1, buffer[1]);
+    TEST_ASSERT_EQUAL_INT (3, buffer[0]); //  ZMTP/3.x
+    TEST_ASSERT_EQUAL_INT (zmq_has ("curve2") ? 2 : 1, buffer[1]);
 
     //  Mechanism is "NULL"
     TEST_ASSERT_EQUAL_INT8_ARRAY (buffer + 2,

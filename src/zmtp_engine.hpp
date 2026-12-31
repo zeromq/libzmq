@@ -57,6 +57,9 @@ class zmtp_engine_t ZMQ_FINAL : public stream_engine_base_t
     int receive_greeting ();
     void receive_greeting_versioned ();
 
+    //  Sends the mechanism and the rest of a ZMTP/3.x greeting.
+    void send_greeting_mechanism ();
+
     typedef bool (zmtp_engine_t::*handshake_fun_t) ();
     static handshake_fun_t select_handshake_fun (bool unversioned,
                                                  unsigned char revision,
@@ -66,8 +69,12 @@ class zmtp_engine_t ZMQ_FINAL : public stream_engine_base_t
     bool handshake_v1_0 ();
     bool handshake_v2_0 ();
     bool handshake_v3_x (bool downgrade_sub);
+#ifdef ZMQ_HAVE_CURVE2
+    void create_curve2_mechanism ();
+#endif
     bool handshake_v3_0 ();
     bool handshake_v3_1 ();
+    bool handshake_v3_2 ();
 
     int routing_id_msg (msg_t *msg_);
     int process_routing_id_msg (msg_t *msg_);

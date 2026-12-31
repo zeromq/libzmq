@@ -1,0 +1,55 @@
+= zmq_curve2_public(3)
+
+
+== NAME
+zmq_curve2_public - derive the CURVE2 public key from a private key
+
+
+== SYNOPSIS
+*int zmq_curve2_public (char *z85_public_key, const char *z85_secret_key);*
+
+
+== DESCRIPTION
+The _zmq_curve2_public()_ function shall derive the public key from a
+private key. In z85_secret_key the caller shall provide the private key, as a
+40-character string. The function will store the public key in z85_public_key,
+which must be at least 1521 octets large. The keys are encoded using
+xref:zmq_z85_encode.adoc[zmq_z85_encode].
+
+
+== RETURN VALUE
+The _zmq_curve2_public()_ function shall return 0 if successful, else it
+shall return `-1` and set 'errno' to one of the values defined below.
+
+
+== ERRORS
+*EINVAL*::
+The private key is not valid.
+*ENOTSUP*::
+The libzmq library was not built with libsodium 1.0.22 or newer.
+
+
+== EXAMPLE
+.Deriving the public key from a CURVE2 private key
+----
+char public_key [1521];
+char secret_key [41];
+int rc = zmq_curve2_keypair (public_key, secret_key);
+assert (rc == 0);
+char derived_public [1521];
+rc = zmq_curve2_public (derived_public, secret_key);
+assert (rc == 0);
+assert (!strcmp (derived_public, public_key));
+----
+
+
+== SEE ALSO
+* xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair]
+* xref:zmq_z85_encode.adoc[zmq_z85_encode]
+* xref:zmq_z85_decode.adoc[zmq_z85_decode]
+* xref:zmq_curve2.adoc[zmq_curve2]
+
+
+== AUTHORS
+This page was written by the 0MQ community. To make a change please
+read the 0MQ Contribution Policy at <https://zeromq.org/how-to-contribute/>.

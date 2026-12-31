@@ -214,6 +214,10 @@ set this you must also set the server's secret key using the
 ZMQ_CURVE_SECRETKEY option. A server socket does not need to know
 its own public key.
 
+This option also applies to CURVE2, see xref:zmq_curve2.adoc[zmq_curve2]. In that case
+the server's secret key is set using the ZMQ_CURVE2_SECRETKEY option, and a value
+of '0' does not reset the socket security to NULL.
+
 [horizontal]
 Option value type:: int
 Option value unit:: 0, 1
@@ -238,6 +242,53 @@ Option value type:: binary data or Z85 text string
 Option value size:: 32 or 41
 Default value:: NULL
 Applicable socket types:: all, when using TCP transport
+
+ZMQ_CURVE2_PUBLICKEY: Set CURVE2 public key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the socket's long term public key for CURVE2, see xref:zmq_curve2.adoc[zmq_curve2].
+This option is not required, since the socket calculates the public key from
+the secret key. If you set it, _zmq_bind()_ and _zmq_connect()_ fail if it does
+not match the secret key, or if there is no secret key. You can provide the key
+as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding
+format and terminated in a null byte. To generate a public/secret key pair, use
+xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair].
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CURVE2_SECRETKEY: Set CURVE2 secret key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the socket's long term secret key for CURVE2, see xref:zmq_curve2.adoc[zmq_curve2].
+You must set this on CURVE2 server sockets. On client sockets it is optional,
+and a client that does not set it is anonymous. You can provide the key as 32
+binary bytes, or as a 40-character string encoded in the Z85 encoding format
+and terminated in a null byte. To generate a public/secret key pair, use
+xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair].
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 32 or 41
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CURVE2_SERVERKEY: Set CURVE2 server key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the long term public key of the server for CURVE2. You must set this on
+CURVE2 client sockets, see xref:zmq_curve2.adoc[zmq_curve2]. You can provide the key
+as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding
+format and terminated in a null byte.
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
 
 ZMQ_DISCONNECT_MSG: set a disconnect message that the socket will generate when accepted peer disconnect
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -511,6 +562,10 @@ ZMQ_MAXMSGSIZE: Maximum acceptable inbound message size
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Limits the size of the inbound message. If a peer sends a message larger than
 ZMQ_MAXMSGSIZE it is disconnected. Value of -1 means 'no limit'.
+
+The limit also applies to the commands of the security handshake. If the socket
+has a CURVE2 key, the limit cannot be lower than 3576 bytes, see
+xref:zmq_curve2.adoc[zmq_curve2].
 
 [horizontal]
 Option value type:: int64_t

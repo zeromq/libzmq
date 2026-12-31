@@ -1,0 +1,30 @@
+name: Keygen web page
+on:
+  push:
+    paths:
+      - "tools/curve_keygen_web/**"
+      - ".github/workflows/KeygenWeb.yaml"
+  pull_request:
+    paths:
+      - "tools/curve_keygen_web/**"
+      - ".github/workflows/KeygenWeb.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/curve_keygen_web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - name: Check that the committed page is up to date
+        run: git diff --exit-code -- public

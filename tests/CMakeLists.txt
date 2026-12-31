@@ -87,6 +87,10 @@ if(ZMQ_HAVE_CURVE)
     list(APPEND tests test_security_curve)
   endif()
 
+  if(ZMQ_HAVE_CURVE2)
+    list(APPEND tests test_security_curve2)
+  endif()
+
   if(NOT WIN32)
     list(APPEND tests test_connect_curve_fuzzer test_bind_curve_fuzzer test_z85_decode_fuzzer)
   endif()
@@ -270,7 +274,7 @@ endif()
 
 foreach(test ${tests})
   # target_sources not supported before CMake 3.1
-  if(ZMQ_HAVE_CURVE AND ${test} MATCHES test_security_curve)
+  if(ZMQ_HAVE_CURVE AND ${test} MATCHES "^test_security_curve$")
     add_executable(${test} ${test}.cpp "../src/err.cpp" "../src/random.cpp" "../src/clock.cpp")
   else()
     add_executable(${test} ${test}.cpp)

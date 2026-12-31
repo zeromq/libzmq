@@ -1,0 +1,132 @@
+= zmq_curve2(7)
+
+
+== NAME
+zmq_curve2 - post-quantum secure authentication and confidentiality
+
+
+== SYNOPSIS
+The CURVE2 mechanism defines a mechanism for secure authentication and
+confidentiality for communications between a client and a server. It has the
+same purpose as xref:zmq_curve.adoc[zmq_curve], and is also designed to resist
+an attacker who records messages today and decrypts them later using a quantum
+computer. The CURVE2 mechanism is defined by this document:
+<http://rfc.zeromq.org/spec:56>.
+
+NOTE: CURVE2 is only available if libzmq was built with it, using the
+_--enable-curve2_ option of configure or _-DENABLE_CURVE2=ON_ with CMake. This
+needs libsodium 1.0.22 or newer. Use _zmq_has ("curve2")_ to find out if it is
+available.
+
+
+== CLIENT AND SERVER ROLES
+A socket using CURVE2 can be either client or server, at any moment, but
+not both. The role is independent of bind/connect direction.
+
+To become a CURVE2 server, the application sets the ZMQ_CURVE_SERVER option on
+the socket, which is the same option that CURVE uses, and then sets the
+ZMQ_CURVE2_SECRETKEY option to provide the socket with its long-term secret
+key.
+
+To become a CURVE2 client, the application sets the ZMQ_CURVE2_SERVERKEY option
+with the long-term public key of the server.
+
+A client that has its own long-term key also sets the ZMQ_CURVE2_SECRETKEY
+option. The server can then authenticate the client using its public key. A
+client that does not set this option is anonymous.
+
+A socket calculates its own public key from its secret key. An application may
+also set the ZMQ_CURVE2_PUBLICKEY option, to verify that the keys match.
+
+The _zmq_bind()_ and _zmq_connect()_ functions fail with 'EINVAL' if a key that
+the role needs is missing, if there is a public key without its secret key, or
+if the public key and secret key do not match.
+
+
+
+== MESSAGE SIZE LIMIT
+The ZMQ_MAXMSGSIZE option also applies to handshake commands, and the largest
+CURVE2 command with a fixed size is 3576 bytes. If the limit is lower than this,
+setting a CURVE2 key fails with 'EINVAL'. If the socket has a CURVE2 key,
+setting a lower limit fails with 'EINVAL'. A socket that receives a lot of
+application metadata, see ZMQ_METADATA, may need a higher limit.
+
+
+== USING BOTH CURVE AND CURVE2
+CURVE and CURVE2 use different keys. The keys that the application sets
+decide which mechanisms a socket can use:
+
+* With only CURVE2 keys, the socket refuses all peers that do not use CURVE2.
+
+* With only CURVE keys, the socket always uses CURVE.
+
+* With both, the socket uses CURVE2 with peers that announce ZMTP 3.2 or newer,
+  and CURVE with older peers. A client must set all three CURVE keys for this.
+
+To migrate, upgrade one side first, for example the servers:
+
+1. Add a CURVE2 key to all servers, and keep their CURVE keys.
+
+2. Replace the CURVE keys of each client with CURVE2 keys.
+
+3. Remove the CURVE keys from the servers.
+
+This way there are never two peers that both have CURVE and CURVE2 keys.
+
+A socket that has CURVE keys is not protected from an attacker with a quantum
+computer. An attacker can also make two such sockets use CURVE today, record the
+messages, and decrypt them later. Only removing the CURVE keys prevents this.
+
+The value of the ZMQ_EVENT_HANDSHAKE_SUCCEEDED event is the mechanism that a
+connection uses, see xref:zmq_socket_monitor.adoc[zmq_socket_monitor]. This shows
+which peers still use CURVE.
+
+
+== TRANSPORTS
+CURVE2 is not available for the 'ws' and 'wss' transports. With these, a socket
+that has both CURVE and CURVE2 keys uses CURVE, and _zmq_bind()_ and
+_zmq_connect()_ fail with 'ENOCOMPATPROTO' if there are only CURVE2 keys.
+
+
+== AUTHENTICATION
+The server sends the ZAP handler a request with the mechanism "CURVE2" and one
+credential, which is the 1216 octet binary public key of the client. This is
+empty if the client is anonymous. A ZAP handler must not accept an empty
+credential unless it wants to accept anonymous clients.
+
+
+== KEY ENCODING
+A public key is either 1216 bytes of binary data, or 1520 characters encoded
+using the Z85 algorithm defined by http://rfc.zeromq.org/spec:32. A secret key
+is either 32 bytes of binary data, or 40 characters.
+
+To generate a key pair, use xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair], or
+the command _curve_keygen --curve2_.
+
+
+== EXAMPLE
+.A server, and an anonymous client
+----
+int as_server = 1;
+zmq_setsockopt (server, ZMQ_CURVE_SERVER, &as_server, sizeof as_server);
+zmq_setsockopt (server, ZMQ_CURVE2_SECRETKEY, server_secret, 41);
+int rc = zmq_bind (server, "tcp://*:5555");
+assert (rc == 0);
+
+zmq_setsockopt (client, ZMQ_CURVE2_SERVERKEY, server_public, 1521);
+rc = zmq_connect (client, "tcp://localhost:5555");
+assert (rc == 0);
+----
+
+
+== SEE ALSO
+* xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair]
+* xref:zmq_curve2_public.adoc[zmq_curve2_public]
+* xref:zmq_setsockopt.adoc[zmq_setsockopt]
+* xref:zmq_curve.adoc[zmq_curve]
+* xref:zmq.adoc[zmq]
+
+
+== AUTHORS
+This page was written by the 0MQ community. To make a change please
+read the 0MQ Contribution Policy at <https://zeromq.org/how-to-contribute/>.

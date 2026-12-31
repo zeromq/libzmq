@@ -1,0 +1,19 @@
+# Serves the committed page as it is, so that the website is the same file as in
+# the release. The base directory of the site must be tools/curve_keygen_web.
+[build]
+command = "true"
+publish = "public"
+
+[build.environment]
+NODE_VERSION = "24"
+NPM_FLAGS = "--ignore-scripts"
+
+[[headers]]
+for = "/*"
+[headers.values]
+Content-Security-Policy = "frame-ancestors 'none'"
+Cross-Origin-Opener-Policy = "same-origin"
+Permissions-Policy = "camera=(), geolocation=(), microphone=()"
+Referrer-Policy = "no-referrer"
+Strict-Transport-Security = "max-age=31536000"
+X-Content-Type-Options = "nosniff"

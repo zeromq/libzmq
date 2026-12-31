@@ -1,0 +1,4 @@
+node_modules/
+# The top-level .gitignore excludes these
+!public/index.html
+!src/index.html

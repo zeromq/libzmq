@@ -29,6 +29,10 @@
 //  Key encoded using Z85 is 40 bytes
 #define CURVE_KEYSIZE_Z85 40
 
+//  CURVE2 key sizes
+#define CURVE2_PUBLICKEYSIZE 1216
+#define CURVE2_SECRETKEYSIZE 32
+
 namespace zmq
 {
 struct options_t
@@ -36,8 +40,19 @@ struct options_t
     options_t ();
 
     int set_curve_key (uint8_t *destination_,
+                       bool *is_set_,
                        const void *optval_,
                        size_t optvallen_);
+
+    //  Checks that the CURVE2 keys are complete and match each other, and
+    //  prepares them for use. Returns -1 and sets errno to EINVAL if not.
+    //  Does nothing if the socket does not use CURVE2.
+    int check_curve2_keys ();
+
+    //  Returns true iff the socket can use the CURVE mechanism. This is also
+    //  the case if it uses CURVE2 and the application has set all the CURVE
+    //  keys, in which case CURVE is used to talk to older peers.
+    bool supports_curve () const;
 
     int setsockopt (int option_, const void *optval_, size_t optvallen_);
     int getsockopt (int option_, void *optval_, size_t *optvallen_) const;
@@ -185,6 +200,21 @@ struct options_t
     uint8_t curve_public_key[CURVE_KEYSIZE];
     uint8_t curve_secret_key[CURVE_KEYSIZE];
     uint8_t curve_server_key[CURVE_KEYSIZE];
+
+    //  Whether the application has set the keys above
+    bool curve_public_key_set;
+    bool curve_secret_key_set;
+    bool curve_server_key_set;
+
+    //  Security credentials for CURVE2 mechanism. The public keys are empty
+    //  if the application has not set them.
+    std::vector<uint8_t> curve2_public_key;
+    std::vector<uint8_t> curve2_server_key;
+    uint8_t curve2_secret_key[CURVE2_SECRETKEYSIZE];
+    bool curve2_secret_key_set;
+
+    //  Public key calculated from curve2_secret_key by check_curve2_keys
+    std::vector<uint8_t> curve2_own_public_key;
 
     //  Principals for GSSAPI mechanism
     std::string gss_principal;

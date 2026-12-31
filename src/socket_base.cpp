@@ -35,6 +35,7 @@
 #include "config.hpp"
 #include "pipe.hpp"
 #include "err.hpp"
+#include "curve2_tools.hpp"
 #include "ctx.hpp"
 #include "likely.hpp"
 #include "msg.hpp"
@@ -556,6 +557,22 @@ int zmq::socket_base_t::bind (const char *endpoint_uri_)
         return -1;
     }
 
+    if (options.check_curve2_keys () != 0)
+        return -1;
+
+#if defined ZMQ_HAVE_CURVE2 && defined ZMQ_HAVE_WS
+    //  CURVE2 is not defined for WebSocket yet, so we can only use CURVE there.
+    if (options.mechanism == ZMQ_CURVE2 && !options.supports_curve ()
+        && (protocol == protocol_name::ws
+#ifdef ZMQ_HAVE_WSS
+            || protocol == protocol_name::wss
+#endif
+            )) {
+        errno = ENOCOMPATPROTO;
+        return -1;
+    }
+#endif
+
     if (protocol == protocol_name::inproc) {
         const endpoint_t endpoint = {this, options};
         rc = register_endpoint (endpoint_uri_, endpoint);
@@ -819,6 +836,22 @@ int zmq::socket_base_t::connect_internal (const char *endpoint_uri_)
         || check_protocol (protocol)) {
         return -1;
     }
+
+    if (options.check_curve2_keys () != 0)
+        return -1;
+
+#if defined ZMQ_HAVE_CURVE2 && defined ZMQ_HAVE_WS
+    //  CURVE2 is not defined for WebSocket yet, so we can only use CURVE there.
+    if (options.mechanism == ZMQ_CURVE2 && !options.supports_curve ()
+        && (protocol == protocol_name::ws
+#ifdef ZMQ_HAVE_WSS
+            || protocol == protocol_name::wss
+#endif
+            )) {
+        errno = ENOCOMPATPROTO;
+        return -1;
+    }
+#endif
 
     if (protocol == protocol_name::inproc) {
         //  TODO: inproc connect is specific with respect to creating pipes

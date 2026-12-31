@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ZeroMQ key generator</title>
+<link rel="icon" href="data:,">
+<style>{{CSS}}</style>
+</head>
+<body>
+<main>
+<h1>ZeroMQ key generator</h1>
+<p>Generates a key pair for the CURVE2 or CURVE security mechanism. The keys are created in your browser and are not sent anywhere.</p>
+<p class="warn"><strong>For production keys,</strong> use <code>curve_keygen</code> on your own computer, or <a href="" download="curve_keygen.html">download this page</a>, check its hash and open it offline. A website can change without you noticing.</p>
+<noscript><p class="warn">This page needs JavaScript, since the keys are generated in your browser.</p></noscript>
+
+<fieldset>
+<legend>Mechanism</legend>
+<label class="choice"><input type="radio" name="mechanism" value="CURVE2" checked> CURVE2, post-quantum</label>
+<label class="choice"><input type="radio" name="mechanism" value="CURVE"> CURVE</label>
+</fieldset>
+
+<button id="generate" type="button">Generate key pair</button>
+<button id="clear" type="button">Clear</button>
+<p id="status" role="status"></p>
+
+<div class="key">
+<div class="head"><label for="public">Public key</label><button id="copy-public" type="button" aria-label="Copy public key">Copy</button></div>
+<textarea id="public" readonly spellcheck="false"></textarea>
+<p class="dim">Give this to your peers. Clients need the public key of the server.</p>
+</div>
+
+<div class="key">
+<div class="head"><label for="secret">Secret key</label><button id="show" type="button" aria-controls="secret">Show</button><button id="copy-secret" type="button" aria-label="Copy secret key">Copy</button></div>
+<input id="secret" class="masked" type="text" readonly autocomplete="off" autocapitalize="off" spellcheck="false">
+<p class="dim">Keep this private.</p>
+</div>
+
+<h2>Using the keys</h2>
+<p>Keys are in Z85 format. Set them with <code>zmq_setsockopt</code>, including the terminating null:</p>
+<ul>
+<li>Server: <code>ZMQ_CURVE_SERVER</code>, and <code>ZMQ_CURVE2_SECRETKEY</code> or <code>ZMQ_CURVE_SECRETKEY</code>.</li>
+<li>CURVE2 client: <code>ZMQ_CURVE2_SERVERKEY</code>. Also <code>ZMQ_CURVE2_SECRETKEY</code>, if the client has its own key.</li>
+<li>CURVE client: <code>ZMQ_CURVE_SERVERKEY</code>, <code>ZMQ_CURVE_PUBLICKEY</code> and <code>ZMQ_CURVE_SECRETKEY</code>.</li>
+</ul>
+</main>
+<script>{{JS}}</script>
+</body>
+</html>

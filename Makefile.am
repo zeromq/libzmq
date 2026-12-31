@@ -45,6 +45,12 @@ src_libzmq_la_SOURCES = \
 	src/curve_mechanism_base.hpp \
 	src/curve_server.cpp \
 	src/curve_server.hpp \
+	src/curve2_client.cpp \
+	src/curve2_client.hpp \
+	src/curve2_server.cpp \
+	src/curve2_server.hpp \
+	src/curve2_tools.cpp \
+	src/curve2_tools.hpp \
 	src/dbuffer.hpp \
 	src/dealer.cpp \
 	src/dealer.hpp \
@@ -870,6 +876,15 @@ tests_test_security_curve_LDADD += \
 	${sodium_LIBS}
 endif
 
+if HAVE_CURVE2
+test_apps += \
+	tests/test_security_curve2
+
+tests_test_security_curve2_SOURCES = tests/test_security_curve2.cpp
+tests_test_security_curve2_LDADD = ${TESTUTIL_LIBS} src/libzmq.la
+tests_test_security_curve2_CPPFLAGS = ${TESTUTIL_CPPFLAGS}
+endif
+
 endif
 
 if HAVE_WS
@@ -1378,7 +1393,8 @@ test_apps += \
 	unittests/unittest_ip_resolver \
 	unittests/unittest_udp_address \
 	unittests/unittest_radix_tree \
-	unittests/unittest_curve_encoding
+	unittests/unittest_curve_encoding \
+	unittests/unittest_curve2
 
 unittests_unittest_poller_SOURCES = unittests/unittest_poller.cpp
 unittests_unittest_poller_CPPFLAGS = -I$(top_srcdir)/src ${TESTUTIL_CPPFLAGS} $(CODE_COVERAGE_CPPFLAGS)
@@ -1434,6 +1450,20 @@ unittests_unittest_radix_tree_LDADD =  \
         ${src_libzmq_la_LIBADD} \
         $(CODE_COVERAGE_LDFLAGS)
 
+unittests_unittest_curve2_SOURCES = unittests/unittest_curve2.cpp
+unittests_unittest_curve2_CPPFLAGS = -I$(top_srcdir)/src ${TESTUTIL_CPPFLAGS} $(CODE_COVERAGE_CPPFLAGS)
+unittests_unittest_curve2_CXXFLAGS = $(CODE_COVERAGE_CXXFLAGS)
+unittests_unittest_curve2_LDADD =  \
+        ${TESTUTIL_LIBS} \
+        $(top_builddir)/src/.libs/libzmq.a \
+        ${src_libzmq_la_LIBADD} \
+        $(CODE_COVERAGE_LDFLAGS)
+
+if USE_LIBSODIUM
+unittests_unittest_curve2_CPPFLAGS += ${sodium_CFLAGS}
+unittests_unittest_curve2_LDADD += ${sodium_LIBS}
+endif
+
 unittests_unittest_curve_encoding_SOURCES = unittests/unittest_curve_encoding.cpp
 unittests_unittest_curve_encoding_CPPFLAGS = -I$(top_srcdir)/src ${TESTUTIL_CPPFLAGS} $(CODE_COVERAGE_CPPFLAGS)
 unittests_unittest_curve_encoding_CXXFLAGS = $(CODE_COVERAGE_CXXFLAGS)
@@ -1484,7 +1514,18 @@ EXTRA_DIST = \
 	tests/CMakeLists.txt \
         tests/test_pair_tcp_cap_net_admin.cpp \
 	unittests/CMakeLists.txt \
-        tools/curve_keygen.cpp
+        tools/curve_keygen.cpp \
+	tools/curve_keygen_web/README.md \
+	tools/curve_keygen_web/build.mjs \
+	tools/curve_keygen_web/keys.test.mjs \
+	tools/curve_keygen_web/netlify.toml \
+	tools/curve_keygen_web/package-lock.json \
+	tools/curve_keygen_web/package.json \
+	tools/curve_keygen_web/public/index.html \
+	tools/curve_keygen_web/src/index.html \
+	tools/curve_keygen_web/src/keys.mjs \
+	tools/curve_keygen_web/src/page.css \
+	tools/curve_keygen_web/src/page.mjs
 
 MAINTAINERCLEANFILES = \
 	$(srcdir)/aclocal.m4 \

@@ -594,6 +594,9 @@ AS_IF([test "x$with_libsodium" = "xyes"], [
 AC_ARG_ENABLE([curve],
     [AS_HELP_STRING([--disable-curve], [disable CURVE security [default=no]])])
 
+AC_ARG_ENABLE([curve2],
+    [AS_HELP_STRING([--enable-curve2], [enable CURVE2 post-quantum security, requires libsodium 1.0.22 [default=no]])])
+
 AC_ARG_ENABLE(
     [libsodium_randombytes_close],
     [AS_HELP_STRING(
@@ -642,10 +645,25 @@ elif test "x$with_libsodium" = "xyes"; then
     PKGCFG_NAMES_PRIVATE="$PKGCFG_NAMES_PRIVATE libsodium"
 fi
 
+if test "x$enable_curve2" = "xyes"; then
+    if test "x$curve_library" != "xlibsodium"; then
+        AC_MSG_ERROR([--enable-curve2 requires --with-libsodium, and CURVE must not be disabled])
+    fi
+    zmq_saved_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="$CPPFLAGS $sodium_CFLAGS"
+    AC_CHECK_DECL([crypto_kem_xwing_PUBLICKEYBYTES], [],
+        [AC_MSG_ERROR([--enable-curve2 requires libsodium 1.0.22 or newer])],
+        [[#include <sodium.h>]])
+    CPPFLAGS="$zmq_saved_CPPFLAGS"
+    AC_MSG_NOTICE([CURVE2 security is enabled])
+    AC_DEFINE(ZMQ_HAVE_CURVE2, [1], [Using CURVE2 encryption])
+fi
+
 AM_CONDITIONAL(ENABLE_CURVE_KEYGEN, test "x$enable_curve" = "xyes" -a "x$zmq_enable_curve_keygen" = "xyes")
 
 AM_CONDITIONAL(USE_LIBSODIUM, test "$curve_library" = "libsodium")
 AM_CONDITIONAL(HAVE_CURVE, test "x$curve_library" != "x")
+AM_CONDITIONAL(HAVE_CURVE2, test "x$enable_curve2" = "xyes")
 AM_CONDITIONAL(USE_WEPOLL, test "$poller" = "wepoll")
 
 # Check requiring packages for WebSocket

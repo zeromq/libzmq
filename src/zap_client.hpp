@@ -57,7 +57,7 @@ class zap_client_common_handshake_t : public zap_client_t
 
     //  methods from mechanism_t
     status_t status () const ZMQ_FINAL;
-    int zap_msg_available () ZMQ_FINAL;
+    int zap_msg_available () ZMQ_OVERRIDE;
 
     //  zap_client_t methods
     int receive_and_process_zap_reply () ZMQ_FINAL;

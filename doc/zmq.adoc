@@ -204,6 +204,15 @@ Generate a CURVE keypair in armored text format::
 Derive a CURVE public key from a secret key::
  * xref:zmq_curve_public.adoc[zmq_curve_public]
 
+Post-quantum authentication and encryption::
+ * xref:zmq_curve2.adoc[zmq_curve2]
+
+Generate a CURVE2 keypair in armored text format::
+ * xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair]
+
+Derive a CURVE2 public key from a secret key::
+ * xref:zmq_curve2_public.adoc[zmq_curve2_public]
+
 Converting keys to/from armoured text strings::
  * xref:zmq_z85_decode.adoc[zmq_z85_decode]
  * xref:zmq_z85_encode.adoc[zmq_z85_encode]
