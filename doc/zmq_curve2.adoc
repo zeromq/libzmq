@@ -100,6 +100,10 @@ credential, which is the 1216 octet binary public key of the client. This is
 empty if the client is anonymous. A ZAP handler must not accept an empty
 credential unless it wants to accept anonymous clients.
 
+A ZAP handler that was written for CURVE does not know the mechanism "CURVE2".
+It must refuse the request, and not treat it as it would treat NULL or CURVE.
+Check this before you set CURVE2 keys on a server that uses such a handler.
+
 
 == KEY ENCODING
 A public key is either 1216 bytes of binary data, or 1520 characters encoded
