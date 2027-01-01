@@ -3,9 +3,9 @@
 #include "precompiled.hpp"
 #include "macros.hpp"
 
-#include "curve2_tools.hpp"
+#include "crypt_tools.hpp"
 
-#ifdef ZMQ_HAVE_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
 
 #include <string.h>
 
@@ -14,8 +14,8 @@
 
 namespace zmq
 {
-static const char curve2_protocol_name[] =
-  "CURVE2_X-Wing_HKDF-SHA256_XSalsa20-Poly1305";
+static const char crypt_protocol_name[] =
+  "CRYPT_X-Wing_HKDF-SHA256_XSalsa20-Poly1305";
 
 static const size_t public_key_size = crypto_kem_xwing_PUBLICKEYBYTES;
 static const size_t secret_key_size = crypto_kem_xwing_SECRETKEYBYTES;
@@ -55,11 +55,11 @@ static int encapsulate (uint8_t *ciphertext_,
 }
 }
 
-void zmq::curve2_box (uint8_t *box_,
-                      const uint8_t *text_,
-                      size_t text_size_,
-                      const char *nonce_prefix_,
-                      const uint8_t *key_)
+void zmq::crypt_box (uint8_t *box_,
+                     const uint8_t *text_,
+                     size_t text_size_,
+                     const char *nonce_prefix_,
+                     const uint8_t *key_)
 {
     uint8_t nonce[crypto_secretbox_NONCEBYTES];
     make_nonce (nonce, nonce_prefix_);
@@ -67,11 +67,11 @@ void zmq::curve2_box (uint8_t *box_,
     zmq_assert (rc == 0);
 }
 
-int zmq::curve2_box_open (uint8_t *text_,
-                          const uint8_t *box_,
-                          size_t box_size_,
-                          const char *nonce_prefix_,
-                          const uint8_t *key_)
+int zmq::crypt_box_open (uint8_t *text_,
+                         const uint8_t *box_,
+                         size_t box_size_,
+                         const char *nonce_prefix_,
+                         const uint8_t *key_)
 {
     if (box_size_ < mac_size)
         return -1;
@@ -80,7 +80,7 @@ int zmq::curve2_box_open (uint8_t *text_,
     return crypto_secretbox_open_easy (text_, box_, box_size_, nonce, key_);
 }
 
-int zmq::curve2_public_key (uint8_t *public_key_, const uint8_t *secret_key_)
+int zmq::crypt_public_key (uint8_t *public_key_, const uint8_t *secret_key_)
 {
     //  An X-Wing secret key is identical to its seed.
     uint8_t secret_key[secret_key_size];
@@ -90,7 +90,7 @@ int zmq::curve2_public_key (uint8_t *public_key_, const uint8_t *secret_key_)
     return rc;
 }
 
-bool zmq::curve2_is_valid_public_key (const uint8_t *public_key_)
+bool zmq::crypt_is_valid_public_key (const uint8_t *public_key_)
 {
     uint8_t ciphertext[ciphertext_size];
     uint8_t secret[secret_size];
@@ -99,32 +99,32 @@ bool zmq::curve2_is_valid_public_key (const uint8_t *public_key_)
     return rc == 0;
 }
 
-//  curve2_key_schedule_t
+//  crypt_key_schedule_t
 
-zmq::curve2_key_schedule_t::curve2_key_schedule_t (const uint8_t *prologue_,
-                                                   size_t prologue_size_,
-                                                   const uint8_t *server_key_)
+zmq::crypt_key_schedule_t::crypt_key_schedule_t (const uint8_t *prologue_,
+                                                 size_t prologue_size_,
+                                                 const uint8_t *server_key_)
 {
-    crypto_hash_sha256 (
-      _hash, reinterpret_cast<const uint8_t *> (curve2_protocol_name),
-      sizeof curve2_protocol_name - 1);
+    crypto_hash_sha256 (_hash,
+                        reinterpret_cast<const uint8_t *> (crypt_protocol_name),
+                        sizeof crypt_protocol_name - 1);
     memcpy (_chaining_key, _hash, sizeof _chaining_key);
     mix_hash (prologue_, prologue_size_);
     mix_hash (server_key_, public_key_size);
 }
 
-zmq::curve2_key_schedule_t::~curve2_key_schedule_t ()
+zmq::crypt_key_schedule_t::~crypt_key_schedule_t ()
 {
     clear ();
 }
 
-void zmq::curve2_key_schedule_t::clear ()
+void zmq::crypt_key_schedule_t::clear ()
 {
     sodium_memzero (_hash, sizeof _hash);
     sodium_memzero (_chaining_key, sizeof _chaining_key);
 }
 
-void zmq::curve2_key_schedule_t::mix_hash (const uint8_t *data_, size_t size_)
+void zmq::crypt_key_schedule_t::mix_hash (const uint8_t *data_, size_t size_)
 {
     crypto_hash_sha256_state state;
     crypto_hash_sha256_init (&state);
@@ -133,7 +133,7 @@ void zmq::curve2_key_schedule_t::mix_hash (const uint8_t *data_, size_t size_)
     crypto_hash_sha256_final (&state, _hash);
 }
 
-void zmq::curve2_key_schedule_t::mix_key (const uint8_t *secret_)
+void zmq::crypt_key_schedule_t::mix_key (const uint8_t *secret_)
 {
     //  The chaining key is only used to derive keys, so the salt is derived
     //  with a label of its own.
@@ -148,8 +148,8 @@ void zmq::curve2_key_schedule_t::mix_key (const uint8_t *secret_)
     sodium_memzero (salt, sizeof salt);
 }
 
-void zmq::curve2_key_schedule_t::derive_key (const char *label_,
-                                             uint8_t *key_) const
+void zmq::crypt_key_schedule_t::derive_key (const char *label_,
+                                            uint8_t *key_) const
 {
     const size_t label_size = strlen (label_);
     char info[16 + sizeof _hash];
@@ -157,14 +157,14 @@ void zmq::curve2_key_schedule_t::derive_key (const char *label_,
     memcpy (info, label_, label_size);
     memcpy (info + label_size, _hash, sizeof _hash);
     const int rc =
-      crypto_kdf_hkdf_sha256_expand (key_, curve2_session_key_size, info,
+      crypto_kdf_hkdf_sha256_expand (key_, crypt_session_key_size, info,
                                      label_size + sizeof _hash, _chaining_key);
     zmq_assert (rc == 0);
 }
 
-//  curve2_client_handshake_t
+//  crypt_client_handshake_t
 
-zmq::curve2_client_handshake_t::curve2_client_handshake_t (
+zmq::crypt_client_handshake_t::crypt_client_handshake_t (
   const uint8_t *prologue_,
   size_t prologue_size_,
   const uint8_t *server_key_,
@@ -184,29 +184,29 @@ zmq::curve2_client_handshake_t::curve2_client_handshake_t (
     memset (_transient_secret, 0, sizeof _transient_secret);
 }
 
-zmq::curve2_client_handshake_t::~curve2_client_handshake_t ()
+zmq::crypt_client_handshake_t::~crypt_client_handshake_t ()
 {
     clear ();
 }
 
-void zmq::curve2_client_handshake_t::clear ()
+void zmq::crypt_client_handshake_t::clear ()
 {
     _keys.clear ();
     sodium_memzero (_secret_key, sizeof _secret_key);
     sodium_memzero (_transient_secret, sizeof _transient_secret);
 }
 
-size_t zmq::curve2_client_handshake_t::hello_size () const
+size_t zmq::crypt_client_handshake_t::hello_size () const
 {
     return hello_header_size + mac_size + (_anonymous ? 0 : public_key_size);
 }
 
-size_t zmq::curve2_client_handshake_t::welcome_size () const
+size_t zmq::crypt_client_handshake_t::welcome_size () const
 {
     return welcome_header_size + mac_size + (_anonymous ? 0 : ciphertext_size);
 }
 
-int zmq::curve2_client_handshake_t::produce_hello (
+int zmq::crypt_client_handshake_t::produce_hello (
   uint8_t *hello_,
   const uint8_t *transient_seed_,
   const uint8_t *ciphertext_seed_)
@@ -237,18 +237,18 @@ int zmq::curve2_client_handshake_t::produce_hello (
 
     //  Box [C](K-hello), or an empty box
     const size_t text_size = _anonymous ? 0 : public_key_size;
-    uint8_t key[curve2_session_key_size];
+    uint8_t key[crypt_session_key_size];
     _keys.derive_key ("HELLO", key);
-    curve2_box (box, _public_key, text_size, hello_nonce_prefix, key);
+    crypt_box (box, _public_key, text_size, hello_nonce_prefix, key);
     sodium_memzero (key, sizeof key);
 
     _keys.mix_hash (box, text_size + mac_size);
     return 0;
 }
 
-int zmq::curve2_client_handshake_t::process_welcome (const uint8_t *welcome_,
-                                                     size_t size_,
-                                                     uint8_t *session_key_)
+int zmq::crypt_client_handshake_t::process_welcome (const uint8_t *welcome_,
+                                                    size_t size_,
+                                                    uint8_t *session_key_)
 {
     const size_t text_size = _anonymous ? 0 : ciphertext_size;
     if (size_ != welcome_size ()
@@ -267,11 +267,11 @@ int zmq::curve2_client_handshake_t::process_welcome (const uint8_t *welcome_,
     _keys.mix_key (secret);
 
     //  Box [ciphertext for C](K-welcome), or an empty box
-    uint8_t key[curve2_session_key_size];
+    uint8_t key[crypt_session_key_size];
     uint8_t client_ciphertext[ciphertext_size];
     _keys.derive_key ("WELCOME", key);
-    rc = curve2_box_open (client_ciphertext, box, text_size + mac_size,
-                          welcome_nonce_prefix, key);
+    rc = crypt_box_open (client_ciphertext, box, text_size + mac_size,
+                         welcome_nonce_prefix, key);
     sodium_memzero (key, sizeof key);
 
     if (rc == 0) {
@@ -290,9 +290,9 @@ int zmq::curve2_client_handshake_t::process_welcome (const uint8_t *welcome_,
     return rc == 0 ? 0 : -1;
 }
 
-//  curve2_server_handshake_t
+//  crypt_server_handshake_t
 
-zmq::curve2_server_handshake_t::curve2_server_handshake_t (
+zmq::crypt_server_handshake_t::crypt_server_handshake_t (
   const uint8_t *prologue_,
   size_t prologue_size_,
   const uint8_t *public_key_,
@@ -302,24 +302,24 @@ zmq::curve2_server_handshake_t::curve2_server_handshake_t (
     memcpy (_secret_key, secret_key_, sizeof _secret_key);
 }
 
-zmq::curve2_server_handshake_t::~curve2_server_handshake_t ()
+zmq::crypt_server_handshake_t::~crypt_server_handshake_t ()
 {
     clear ();
 }
 
-void zmq::curve2_server_handshake_t::clear ()
+void zmq::crypt_server_handshake_t::clear ()
 {
     _keys.clear ();
     sodium_memzero (_secret_key, sizeof _secret_key);
 }
 
-bool zmq::curve2_server_handshake_t::is_valid_hello_size (size_t size_)
+bool zmq::crypt_server_handshake_t::is_valid_hello_size (size_t size_)
 {
     return size_ == hello_header_size + mac_size
            || size_ == hello_header_size + mac_size + public_key_size;
 }
 
-int zmq::curve2_server_handshake_t::process_hello (
+int zmq::crypt_server_handshake_t::process_hello (
   const uint8_t *hello_,
   size_t size_,
   uint8_t *session_key_,
@@ -344,11 +344,11 @@ int zmq::curve2_server_handshake_t::process_hello (
     _keys.mix_key (secret);
 
     //  Box [C](K-hello), or an empty box
-    uint8_t key[curve2_session_key_size];
+    uint8_t key[crypt_session_key_size];
     uint8_t client_key[public_key_size];
     _keys.derive_key ("HELLO", key);
-    int rc = curve2_box_open (client_key, hello_box, hello_box_size,
-                              hello_nonce_prefix, key);
+    int rc = crypt_box_open (client_key, hello_box, hello_box_size,
+                             hello_nonce_prefix, key);
     if (rc != 0) {
         sodium_memzero (secret, sizeof secret);
         sodium_memzero (key, sizeof key);
@@ -381,8 +381,8 @@ int zmq::curve2_server_handshake_t::process_hello (
             rc = encapsulate (client_ciphertext, secret, client_key,
                               client_ciphertext_seed_);
         if (rc == 0) {
-            curve2_box (welcome_box, client_ciphertext, text_size,
-                        welcome_nonce_prefix, key);
+            crypt_box (welcome_box, client_ciphertext, text_size,
+                       welcome_nonce_prefix, key);
             _keys.mix_hash (welcome_box, text_size + mac_size);
             _keys.mix_key (secret);
             _keys.derive_key ("SESSION", session_key_);
@@ -395,12 +395,12 @@ int zmq::curve2_server_handshake_t::process_hello (
 }
 
 //  The handshake uses nonce 1
-zmq::curve2_message_sequence_t::curve2_message_sequence_t () : _next_nonce (2)
+zmq::crypt_message_sequence_t::crypt_message_sequence_t () : _next_nonce (2)
 {
 }
 
-bool zmq::curve2_message_sequence_t::is_next (const uint8_t *msg_data_,
-                                              size_t msg_size_)
+bool zmq::crypt_message_sequence_t::is_next (const uint8_t *msg_data_,
+                                             size_t msg_size_)
 {
     const size_t name_size = sizeof "\x07MESSAGE" - 1;
     if (msg_size_ < name_size + sizeof _next_nonce)

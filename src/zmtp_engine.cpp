@@ -28,8 +28,8 @@
 #include "gssapi_server.hpp"
 #include "curve_client.hpp"
 #include "curve_server.hpp"
-#include "curve2_client.hpp"
-#include "curve2_server.hpp"
+#include "crypt_client.hpp"
+#include "crypt_server.hpp"
 #include "raw_decoder.hpp"
 #include "raw_encoder.hpp"
 #include "config.hpp"
@@ -176,24 +176,24 @@ void zmq::zmtp_engine_t::receive_greeting_versioned ()
                 _outpos[_outsize++] = _options.type;
             else {
                 //  Minor version number
-#ifdef ZMQ_HAVE_CURVE2
-                //  A socket that uses CURVE and has no CURVE2 keys must not
-                //  announce ZMTP/3.2, since the peer might then expect CURVE2.
+#ifdef ZMQ_HAVE_CRYPT
+                //  A socket that uses CURVE and has no CRYPT keys must not
+                //  announce ZMTP/3.2, since the peer might then expect CRYPT.
                 _outpos[_outsize++] = _options.mechanism == ZMQ_CURVE ? 1 : 2;
 #else
                 _outpos[_outsize++] = 1;
 #endif
                 _greeting_size = v3_greeting_size;
 
-                //  CURVE2 waits for the minor version number of the peer.
-                if (_options.mechanism != ZMQ_CURVE2)
+                //  CRYPT waits for the minor version number of the peer.
+                if (_options.mechanism != ZMQ_CRYPT)
                     send_greeting_mechanism ();
             }
         }
     }
 
-    //  The minor version number has arrived, CURVE2 can send the mechanism.
-    if (_options.mechanism == ZMQ_CURVE2 && _greeting_size == v3_greeting_size
+    //  The minor version number has arrived, CRYPT can send the mechanism.
+    if (_options.mechanism == ZMQ_CRYPT && _greeting_size == v3_greeting_size
         && _greeting_bytes_read > minor_pos
         && _outpos + _outsize == _greeting_send + minor_pos + 1) {
         //  Use CURVE to talk to older peers, if the socket has the keys.
@@ -212,7 +212,7 @@ void zmq::zmtp_engine_t::send_greeting_mechanism ()
     memset (_outpos + _outsize, 0, 20);
 
     zmq_assert (_mechanism_type == ZMQ_NULL || _mechanism_type == ZMQ_PLAIN
-                || _mechanism_type == ZMQ_CURVE || _mechanism_type == ZMQ_CURVE2
+                || _mechanism_type == ZMQ_CURVE || _mechanism_type == ZMQ_CRYPT
                 || _mechanism_type == ZMQ_GSSAPI);
 
     if (_mechanism_type == ZMQ_NULL)
@@ -223,8 +223,8 @@ void zmq::zmtp_engine_t::send_greeting_mechanism ()
         memcpy (_outpos + _outsize, "GSSAPI", 6);
     else if (_mechanism_type == ZMQ_CURVE)
         memcpy (_outpos + _outsize, "CURVE", 5);
-    else if (_mechanism_type == ZMQ_CURVE2)
-        memcpy (_outpos + _outsize, "CURVE2", 6);
+    else if (_mechanism_type == ZMQ_CRYPT)
+        memcpy (_outpos + _outsize, "CRYPT", 5);
     _outsize += 20;
     memset (_outpos + _outsize, 0, 32);
     _outsize += 32;
@@ -375,24 +375,24 @@ bool zmq::zmtp_engine_t::handshake_v3_x (const bool downgrade_sub_)
              && memcmp (_greeting_recv + 12,
                         "CURVE\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 20)
                   == 0) {
-        //  The socket has CURVE2 keys, but the peer announced an older version
-        const bool curve2_fallback = _options.mechanism == ZMQ_CURVE2;
+        //  The socket has CRYPT keys, but the peer announced an older version
+        const bool crypt_fallback = _options.mechanism == ZMQ_CRYPT;
         if (_options.as_server)
             _mechanism = new (std::nothrow)
               curve_server_t (session (), _peer_address, _options,
-                              downgrade_sub_, curve2_fallback);
+                              downgrade_sub_, crypt_fallback);
         else
             _mechanism = new (std::nothrow) curve_client_t (
-              session (), _options, downgrade_sub_, curve2_fallback);
+              session (), _options, downgrade_sub_, crypt_fallback);
         alloc_assert (_mechanism);
     }
 #endif
-#ifdef ZMQ_HAVE_CURVE2
-    else if (_mechanism_type == ZMQ_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
+    else if (_mechanism_type == ZMQ_CRYPT
              && memcmp (_greeting_recv + 12,
-                        "CURVE2\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 20)
+                        "CRYPT\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 20)
                   == 0) {
-        create_curve2_mechanism ();
+        create_crypt_mechanism ();
     }
 #endif
 #ifdef HAVE_LIBGSSAPI_KRB5
@@ -425,25 +425,25 @@ bool zmq::zmtp_engine_t::handshake_v3_x (const bool downgrade_sub_)
     return true;
 }
 
-#ifdef ZMQ_HAVE_CURVE2
-void zmq::zmtp_engine_t::create_curve2_mechanism ()
+#ifdef ZMQ_HAVE_CRYPT
+void zmq::zmtp_engine_t::create_crypt_mechanism ()
 {
     //  Everything except the signatures, client first
     const unsigned char *const client_greeting =
       _options.as_server ? _greeting_recv : _greeting_send;
     const unsigned char *const server_greeting =
       _options.as_server ? _greeting_send : _greeting_recv;
-    uint8_t prologue[curve2_prologue_size];
-    memcpy (prologue, client_greeting + signature_size, curve2_greeting_size);
-    memcpy (prologue + curve2_greeting_size, server_greeting + signature_size,
-            curve2_greeting_size);
+    uint8_t prologue[crypt_prologue_size];
+    memcpy (prologue, client_greeting + signature_size, crypt_greeting_size);
+    memcpy (prologue + crypt_greeting_size, server_greeting + signature_size,
+            crypt_greeting_size);
 
     if (_options.as_server)
         _mechanism = new (std::nothrow)
-          curve2_server_t (session (), _peer_address, _options, prologue);
+          crypt_server_t (session (), _peer_address, _options, prologue);
     else
         _mechanism =
-          new (std::nothrow) curve2_client_t (session (), _options, prologue);
+          new (std::nothrow) crypt_client_t (session (), _options, prologue);
     alloc_assert (_mechanism);
 }
 #endif

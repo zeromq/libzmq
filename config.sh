@@ -33,8 +33,8 @@ function set_config_opts() {
         fi
     fi
 
-    if [ -n "$CURVE2" ] && [ "$CURVE2" = "enabled" ]; then
-        CONFIG_OPTS+=("--enable-curve2=yes")
+    if [ -n "$CRYPT" ] && [ "$CRYPT" = "enabled" ]; then
+        CONFIG_OPTS+=("--enable-crypt=yes")
     fi
 
     if [ -n "$GSSAPI" ] && [ "$GSSAPI" = "enabled" ]; then

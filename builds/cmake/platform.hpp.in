@@ -76,7 +76,7 @@
 #cmakedefine ZMQ_MAKE_VALGRIND_HAPPY
 
 #cmakedefine ZMQ_HAVE_CURVE
-#cmakedefine ZMQ_HAVE_CURVE2
+#cmakedefine ZMQ_HAVE_CRYPT
 #cmakedefine ZMQ_USE_LIBSODIUM
 #cmakedefine SODIUM_STATIC
 #cmakedefine HAVE_LIBGSSAPI_KRB5

@@ -109,7 +109,7 @@ ZMQ_EVENT_HANDSHAKE_SUCCEEDED
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 The ZMTP security mechanism handshake succeeded.
 The event value is the mechanism that the connection uses: ZMQ_NULL, ZMQ_PLAIN,
-ZMQ_CURVE, ZMQ_GSSAPI or ZMQ_CURVE2. It is unspecified in versions up to 4.3.5. With the 'ws' and 'wss' transports there is another event, with the
+ZMQ_CURVE, ZMQ_GSSAPI or ZMQ_CRYPT. It is unspecified in versions up to 4.3.5. With the 'ws' and 'wss' transports there is another event, with the
 value 0, when the WebSocket handshake succeeded.
 
 ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL

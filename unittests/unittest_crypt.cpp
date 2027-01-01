@@ -7,7 +7,7 @@
 #undef close
 #endif
 
-#include <curve2_tools.hpp>
+#include <crypt_tools.hpp>
 #include <curve_mechanism_base.hpp>
 #include <msg.hpp>
 
@@ -26,7 +26,7 @@ void tearDown ()
 {
 }
 
-#ifdef ZMQ_HAVE_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
 
 //  Test vectors from http://rfc.zeromq.org/spec:56
 
@@ -60,12 +60,12 @@ static std::string hash (const bytes_t &data_)
 
 static bytes_t make_prologue ()
 {
-    bytes_t prologue (zmq::curve2_prologue_size, 0);
+    bytes_t prologue (zmq::crypt_prologue_size, 0);
     for (size_t i = 0; i < 2; ++i) {
-        uint8_t *const greeting = &prologue[i * zmq::curve2_greeting_size];
+        uint8_t *const greeting = &prologue[i * zmq::crypt_greeting_size];
         greeting[0] = 3;
         greeting[1] = 2;
-        memcpy (greeting + 2, "CURVE2", 6);
+        memcpy (greeting + 2, "CRYPT", 5);
     }
     return prologue;
 }
@@ -75,7 +75,7 @@ struct key_pair_t
     key_pair_t (int seed_) : public_key (1216), secret_key (seq (seed_, 32))
     {
         TEST_ASSERT_EQUAL_INT (
-          0, zmq::curve2_public_key (&public_key[0], &secret_key[0]));
+          0, zmq::crypt_public_key (&public_key[0], &secret_key[0]));
     }
     bytes_t public_key;
     bytes_t secret_key;
@@ -87,7 +87,7 @@ static std::string box (const char *command_,
                         const uint8_t *key_)
 {
     bytes_t result (text_.size () + crypto_secretbox_MACBYTES);
-    zmq::curve2_box (&result[0], &text_[0], text_.size (), prefix_, key_);
+    zmq::crypt_box (&result[0], &text_[0], text_.size (), prefix_, key_);
     return hex (reinterpret_cast<const uint8_t *> (command_), strlen (command_))
            + hex (&result[0], result.size ());
 }
@@ -132,17 +132,17 @@ static void test_vectors (bool anonymous_, const vectors_t &expected_)
     const key_pair_t server_keys (0);
     const key_pair_t client_keys (32);
 
-    zmq::curve2_client_handshake_t client (
+    zmq::crypt_client_handshake_t client (
       &prologue[0], prologue.size (), &server_keys.public_key[0],
       anonymous_ ? NULL : &client_keys.public_key[0],
       anonymous_ ? NULL : &client_keys.secret_key[0]);
-    zmq::curve2_server_handshake_t server (&prologue[0], prologue.size (),
-                                           &server_keys.public_key[0],
-                                           &server_keys.secret_key[0]);
+    zmq::crypt_server_handshake_t server (&prologue[0], prologue.size (),
+                                          &server_keys.public_key[0],
+                                          &server_keys.secret_key[0]);
 
     bytes_t hello (client.hello_size ());
     if (!anonymous_)
-        TEST_ASSERT_EQUAL_INT (zmq::curve2_max_hello_size, hello.size ());
+        TEST_ASSERT_EQUAL_INT (zmq::crypt_max_hello_size, hello.size ());
     TEST_ASSERT_EQUAL_INT (
       0, client.produce_hello (&hello[0], &seq (64, 32)[0], &seq (96, 64)[0]));
     TEST_ASSERT_EQUAL_STRING (expected_.hello, hash (hello).c_str ());
@@ -207,40 +207,40 @@ static void test_vectors (bool anonymous_, const vectors_t &expected_)
 void test_vectors_anonymous ()
 {
     const vectors_t expected = {
-      "f39ad1e6b50c0aa372da2116fc9f0dd378c3ab2064654cc260ddca959daf8e22",
-      "0a3ef43d97897c5e0ccbfb6ea22c4a7a7e9fb520e432877cde655a423a91a200",
-      "238fc534dd7d9ca1d8eeb9d5135ab8c99e81087a29439b3c5f294c651fc1b805",
-      "08494e495449415445fbc548e02e6361629ea80696399361c9ff379f2ff7d964"
-      "107c0007e50e3bbc773aabaa225e70b2412c5cc2589572d9cb6a46d8",
-      "0552454144590cea0fda903d18b6e408f29dc0a14d6db73ed8dd0d856791109c"
-      "3bc0ba2abb6bc0439840101e",
-      "054552524f52c1c1ef0759eb5dfd93638bc2e63553e4f49729c7",
-      "074d45535341474500000000000000021c94a2b23b81976733b87a1b188804f6"
-      "22292ad0743b",
-      "074d4553534147450000000000000003ce9a26306326f4ca509170e0329a14ae"
-      "f4fd8c1cc85b",
-      "074d45535341474500000000000000026aced5f6ad7070cda5aca59dc6f21ad9"
-      "a0052e4091c303ec"};
+      "72cf81afec3911215aef2da807ca75493db0812b43e59a28a32fbe824048032e",
+      "704e2b358c6170f847e0fc0a46eb566cb1bb7a974e1843767b9821630e338c58",
+      "0fc7b51531451d904adb2a324f9b06e8620510bb52fe32126cf61f1cdd891725",
+      "08494e49544941544539ed9e97c7248bc72349a754d4b2c2998e20f13c21c0ca"
+      "f64577379222c337b968febf3369e4528ef0fec662e0747921bb6e35",
+      "055245414459afbbd00d535d8ac39ecded501a27de11ff3b2ccd6b0acf98a649"
+      "6a9cbb27ebbd929da4251c29",
+      "054552524f5270556764c233e0a2e052e0a13b72a44794a9f94d",
+      "074d4553534147450000000000000002fd50fabf3f24e24bedc1b693cc49124c"
+      "765104028e1c",
+      "074d4553534147450000000000000003c71c76074be236ba2f5b4d3016f296ed"
+      "1db53b97a952",
+      "074d4553534147450000000000000002198e0d59d196e4869c3b6c8e72f58097"
+      "5590e889f953fed2"};
     test_vectors (true, expected);
 }
 
 void test_vectors_with_client_key ()
 {
     const vectors_t expected = {
-      "0a9006972e8c4477c0a8d2f623b90a69f253775a8378399f7d920d02868021f7",
-      "c755f61dbc0fbfb3463eb93d6b62e13670ab04106e34365a385e1209daba5499",
-      "b5a57a18c90f84f437573563e9a92b1a7d5449e1466aba9fd7163931c845bb06",
-      "08494e4954494154458c9f190968bfd38ef8ad5fae957835bcb23332c0966b5a"
-      "3d4a4c160ac303a84f6ccd33467f5589b83a5641df82c7e68235a87d",
-      "055245414459893fcb984e3b972664b66a9d1cdce295f777480d63197b45e1d9"
-      "d422b8da27a7af38095e7861",
-      "054552524f52419ea52adcfec3425e13fce0b9f8614eee20461c",
-      "074d45535341474500000000000000025a65b2f5924b2b2d53e78485c1cb9160"
-      "a6a7d2f1d86b",
-      "074d4553534147450000000000000003a955be58c9e38368ce2ce6f46348143c"
-      "7ce09578aaa2",
-      "074d455353414745000000000000000272f210bd1c750d64756601f9a0f5c04b"
-      "c72b4f46fb01b440"};
+      "19a6bd75a6ead8b90e93928966640e3779fe47204c24c71f98b95c4ab60fd312",
+      "c2eb8fc9c30e2bda09a5815b043f7de30e6ae7da49fb7214fd5531a97b7defcc",
+      "1730ea09e4f033de18240301abb3e2be8f4b09d34313de035a6aa26e33a486d8",
+      "08494e495449415445ebaddbb51312ae611de3be8a0822a00154ca9777b73383"
+      "ca4b75005974b9d8f894acac4860e23fc2474980a628c52a6390a138",
+      "0552454144590c563dee9078c2261506bdb3406b1a4216f4e333085f58831d28"
+      "928ad5d91bcf63c6ed7551ca",
+      "054552524f52673f4c7a1d2c87b9fab9937cacb07827eb799aa7",
+      "074d455353414745000000000000000284b2437980bc91f78519a2cba56c8802"
+      "4eb808fd6379",
+      "074d45535341474500000000000000034f165bc5917296f2b61481c5e98bc957"
+      "f877932e8f92",
+      "074d45535341474500000000000000023c32480e3555d1367629ca2575eab2d0"
+      "de5e6da5eb12fc9d"};
     test_vectors (false, expected);
 }
 
@@ -262,15 +262,15 @@ static bool handshake (const bytes_t &client_server_key_,
 {
     static const key_pair_t server_keys (0);
     bytes_t prologue = make_prologue ();
-    zmq::curve2_client_handshake_t client (
+    zmq::crypt_client_handshake_t client (
       &prologue[0], prologue.size (), &client_server_key_[0],
       client_public_ ? &(*client_public_)[0] : NULL,
       client_secret_ ? &(*client_secret_)[0] : NULL);
     if (target_ == in_prologue)
         prologue[index_] ^= 1;
-    zmq::curve2_server_handshake_t server (&prologue[0], prologue.size (),
-                                           &server_keys.public_key[0],
-                                           &server_keys.secret_key[0]);
+    zmq::crypt_server_handshake_t server (&prologue[0], prologue.size (),
+                                          &server_keys.public_key[0],
+                                          &server_keys.secret_key[0]);
     bytes_t hello (client.hello_size ());
     TEST_ASSERT_EQUAL_INT (0, client.produce_hello (&hello[0]));
     if (target_ == in_hello)
@@ -316,7 +316,7 @@ void test_modified ()
     for (int anonymous = 0; anonymous < 2; ++anonymous) {
         const bytes_t *const pk = anonymous ? NULL : &client_keys.public_key;
         const bytes_t *const sk = anonymous ? NULL : &client_keys.secret_key;
-        for (size_t i = 0; i < zmq::curve2_prologue_size; ++i)
+        for (size_t i = 0; i < zmq::crypt_prologue_size; ++i)
             TEST_ASSERT_FALSE (
               handshake (server_keys.public_key, pk, sk, in_prologue, i));
         for (size_t i = 0; i < (anonymous ? 2360u : 3576u); ++i)
@@ -335,20 +335,20 @@ void test_wrong_sizes ()
     uint8_t session[32];
     const bytes_t data (4096, 0);
     for (size_t size = 0; size < data.size (); ++size) {
-        zmq::curve2_server_handshake_t server (&prologue[0], prologue.size (),
-                                               &server_keys.public_key[0],
-                                               &server_keys.secret_key[0]);
+        zmq::crypt_server_handshake_t server (&prologue[0], prologue.size (),
+                                              &server_keys.public_key[0],
+                                              &server_keys.secret_key[0]);
         TEST_ASSERT_EQUAL_INT (-1,
                                server.process_hello (&data[0], size, session));
-        zmq::curve2_client_handshake_t client (&prologue[0], prologue.size (),
-                                               &server_keys.public_key[0], NULL,
-                                               NULL);
+        zmq::crypt_client_handshake_t client (&prologue[0], prologue.size (),
+                                              &server_keys.public_key[0], NULL,
+                                              NULL);
         TEST_ASSERT_EQUAL_INT (
           -1, client.process_welcome (&data[0], size, session));
     }
 }
 
-static bool is_next (zmq::curve2_message_sequence_t *sequence_, uint8_t nonce_)
+static bool is_next (zmq::crypt_message_sequence_t *sequence_, uint8_t nonce_)
 {
     uint8_t data[33] = "\x07MESSAGE";
     data[15] = nonce_;
@@ -357,18 +357,18 @@ static bool is_next (zmq::curve2_message_sequence_t *sequence_, uint8_t nonce_)
 
 void test_message_sequence ()
 {
-    zmq::curve2_message_sequence_t valid;
+    zmq::crypt_message_sequence_t valid;
     for (uint8_t nonce = 2; nonce < 10; ++nonce)
         TEST_ASSERT_TRUE (is_next (&valid, nonce));
 
     //  Missing, and repeated
     TEST_ASSERT_FALSE (is_next (&valid, 11));
-    zmq::curve2_message_sequence_t repeated;
+    zmq::crypt_message_sequence_t repeated;
     TEST_ASSERT_TRUE (is_next (&repeated, 2));
     TEST_ASSERT_FALSE (is_next (&repeated, 2));
 
     //  The first one
-    zmq::curve2_message_sequence_t too_low, too_high;
+    zmq::crypt_message_sequence_t too_low, too_high;
     TEST_ASSERT_FALSE (is_next (&too_low, 1));
     TEST_ASSERT_FALSE (is_next (&too_high, 3));
 }
@@ -380,7 +380,7 @@ int main ()
     setup_test_environment ();
 
     UNITY_BEGIN ();
-#ifdef ZMQ_HAVE_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
     TEST_ASSERT_TRUE (sodium_init () != -1);
     RUN_TEST (test_vectors_anonymous);
     RUN_TEST (test_vectors_with_client_key);

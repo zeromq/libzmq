@@ -9,7 +9,7 @@ set(unittests
     unittest_udp_address
     unittest_radix_tree
     unittest_curve_encoding
-    unittest_curve2)
+    unittest_crypt)
 
 # if(ENABLE_DRAFTS) list(APPEND tests ) endif(ENABLE_DRAFTS)
 

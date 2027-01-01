@@ -69,8 +69,8 @@ class zmtp_engine_t ZMQ_FINAL : public stream_engine_base_t
     bool handshake_v1_0 ();
     bool handshake_v2_0 ();
     bool handshake_v3_x (bool downgrade_sub);
-#ifdef ZMQ_HAVE_CURVE2
-    void create_curve2_mechanism ();
+#ifdef ZMQ_HAVE_CRYPT
+    void create_crypt_mechanism ();
 #endif
     bool handshake_v3_0 ();
     bool handshake_v3_1 ();

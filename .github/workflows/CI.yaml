@@ -127,15 +127,15 @@ jobs:
             BUILD_TYPE: default
             PACKAGES: automake autoconf libtool libsodium
             CURVE: libsodium
-            CURVE2: enabled
+            CRYPT: enabled
             DRAFT: disabled
-          # CURVE2 needs libsodium 1.0.22, which Ubuntu does not have yet. Since
+          # CRYPT needs libsodium 1.0.22, which Ubuntu does not have yet. Since
           # libsodium-dev is not in PACKAGES, ci_build.sh builds the latest one.
           - os: ubuntu-latest
             BUILD_TYPE: default
             PACKAGES: libbsd-dev
             CURVE: libsodium
-            CURVE2: enabled
+            CRYPT: enabled
             ADDRESS_SANITIZER: enabled
             DRAFT: enabled
     env:
@@ -153,7 +153,7 @@ jobs:
       LIBZMQ_SRCDIR: ${{ github.workspace }}\libzmq
       BUILD_TYPE: ${{ matrix.BUILD_TYPE }}
       CURVE: ${{ matrix.CURVE }}
-      CURVE2: ${{ matrix.CURVE2 }}
+      CRYPT: ${{ matrix.CRYPT }}
       DRAFT: ${{ matrix.DRAFT }}
       ADDRESS_SANITIZER: ${{ matrix.ADDRESS_SANITIZER }}
       DO_CLANG_FORMAT_CHECK: ${{ matrix.DO_CLANG_FORMAT_CHECK }}

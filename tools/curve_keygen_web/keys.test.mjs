@@ -15,7 +15,7 @@ test('Z85 vector from RFC 32', () => {
 
 test('invalid secret keys', () => {
   for (const text of ['', '1234', '%nSc1'.repeat(8), '"'.repeat(40), '0'.repeat(35), '0'.repeat(45)])
-    for (const mechanism of ['CURVE', 'CURVE2'])
+    for (const mechanism of ['CURVE', 'CRYPT'])
       assert.throws(() => publicKey(mechanism, text), text);
 });
 
@@ -24,14 +24,14 @@ test('CURVE key pairs from the zmq_curve man page', () => {
   assert.equal(publicKey('CURVE', 'JTKVSB%%)wK0E.X)V>+}o?pNmC{O&4W4b!Ni{Lh6'), 'rq:rM>}U?@Lns47E1%kR.o@n%FcmmsL/@{H8]yf7');
 });
 
-test('CURVE2 server key from RFC 56', () => {
+test('CRYPT server key from RFC 56', () => {
   const secret = z85Encode(Uint8Array.from({ length: 32 }, (_, i) => i));
-  const hash = createHash('sha256').update(z85Decode(publicKey('CURVE2', secret))).digest('hex');
+  const hash = createHash('sha256').update(z85Decode(publicKey('CRYPT', secret))).digest('hex');
   assert.equal(hash, 'c9a3565ffde4f72b51661be391ee13e46378d7f06dd5c8bf5af9d2cfb5b8336b');
 });
 
 test('generated keys', () => {
-  for (const [mechanism, size] of [['CURVE', 40], ['CURVE2', 1520]]) {
+  for (const [mechanism, size] of [['CURVE', 40], ['CRYPT', 1520]]) {
     const a = generate(mechanism);
     const b = generate(mechanism);
     assert.equal(a.publicKey.length, size);

@@ -350,9 +350,9 @@ ZMQ_EXPORT const char *zmq_msg_gets (const zmq_msg_t *msg_,
 #define ZMQ_GSSAPI_SERVICE_PRINCIPAL_NAMETYPE 91
 #define ZMQ_BINDTODEVICE 92
 /*  Options 93 to 124 are DRAFT, see below                                    */
-#define ZMQ_CURVE2_PUBLICKEY 125
-#define ZMQ_CURVE2_SECRETKEY 126
-#define ZMQ_CURVE2_SERVERKEY 127
+#define ZMQ_CRYPT_PUBLICKEY 125
+#define ZMQ_CRYPT_SECRETKEY 126
+#define ZMQ_CRYPT_SERVERKEY 127
 
 /*  Message options                                                           */
 #define ZMQ_MORE 1
@@ -367,7 +367,7 @@ ZMQ_EXPORT const char *zmq_msg_gets (const zmq_msg_t *msg_,
 #define ZMQ_PLAIN 1
 #define ZMQ_CURVE 2
 #define ZMQ_GSSAPI 3
-#define ZMQ_CURVE2 4
+#define ZMQ_CRYPT 4
 
 /*  RADIO-DISH protocol                                                       */
 #define ZMQ_GROUP_MAX_LENGTH 255
@@ -553,12 +553,11 @@ ZMQ_EXPORT int zmq_curve_keypair (char *z85_public_key_, char *z85_secret_key_);
 ZMQ_EXPORT int zmq_curve_public (char *z85_public_key_,
                                  const char *z85_secret_key_);
 
-/*  The same for CURVE2. Public keys are 1520 characters, and secret keys are */
+/*  The same for CRYPT. Public keys are 1520 characters, and secret keys are */
 /*  40 characters, plus a terminating null. Returns 0 on success.             */
-ZMQ_EXPORT int zmq_curve2_keypair (char *z85_public_key_,
-                                   char *z85_secret_key_);
-ZMQ_EXPORT int zmq_curve2_public (char *z85_public_key_,
-                                  const char *z85_secret_key_);
+ZMQ_EXPORT int zmq_crypt_keypair (char *z85_public_key_, char *z85_secret_key_);
+ZMQ_EXPORT int zmq_crypt_public (char *z85_public_key_,
+                                 const char *z85_secret_key_);
 
 /******************************************************************************/
 /*  Atomic utility methods                                                    */

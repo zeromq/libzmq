@@ -44,7 +44,7 @@ export function z85Decode(text) {
 //  key is calculated.
 const SECRET_KEY_SIZE = 32;
 const mechanisms = {
-  CURVE2: (secretKey) => XWing.keygen(secretKey).publicKey,
+  CRYPT: (secretKey) => XWing.keygen(secretKey).publicKey,
   CURVE: (secretKey) => x25519.getPublicKey(secretKey),
 };
 

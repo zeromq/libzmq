@@ -136,9 +136,9 @@ Default value:: null
 Applicable socket types:: all, when using TCP transport
 
 
-ZMQ_CURVE2_PUBLICKEY: Retrieve current CURVE2 public key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Retrieves the CURVE2 public key that was set for the socket. You can provide either
+ZMQ_CRYPT_PUBLICKEY: Retrieve current CRYPT public key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT public key that was set for the socket. You can provide either
 a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
 retrieve the key as a 1520-character string in Z85 format and one null byte. The
 call fails with 'EINVAL' if the key was not set.
@@ -150,9 +150,9 @@ Default value:: NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CURVE2_SECRETKEY: Retrieve current CURVE2 secret key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Retrieves the CURVE2 secret key that was set for the socket. You can provide either
+ZMQ_CRYPT_SECRETKEY: Retrieve current CRYPT secret key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT secret key that was set for the socket. You can provide either
 a 32 byte buffer, to retrieve the binary key value, or a 41 byte buffer, to
 retrieve the key as a 40-character string in Z85 format and one null byte. The
 call fails with 'EINVAL' if the key was not set.
@@ -164,9 +164,9 @@ Default value:: NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CURVE2_SERVERKEY: Retrieve current CURVE2 server key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Retrieves the CURVE2 server key that was set for the socket. You can provide either
+ZMQ_CRYPT_SERVERKEY: Retrieve current CRYPT server key
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT server key that was set for the socket. You can provide either
 a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
 retrieve the key as a 1520-character string in Z85 format and one null byte. The
 call fails with 'EINVAL' if the key was not set.
@@ -467,7 +467,7 @@ for the socket.
 
 [horizontal]
 Option value type:: int
-Option value unit:: ZMQ_NULL, ZMQ_PLAIN, ZMQ_CURVE, ZMQ_GSSAPI, or ZMQ_CURVE2
+Option value unit:: ZMQ_NULL, ZMQ_PLAIN, ZMQ_CURVE, ZMQ_GSSAPI, or ZMQ_CRYPT
 Default value:: ZMQ_NULL
 Applicable socket types:: all, when using TCP or IPC transports
 

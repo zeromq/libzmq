@@ -23,11 +23,11 @@
 
 namespace zmq
 {
-//  A client that has CURVE2 keys, but uses CURVE since the server announced an
+//  A client that has CRYPT keys, but uses CURVE since the server announced an
 //  older version of ZMTP, sends this property in INITIATE. A server that has
-//  CURVE2 keys then knows that an attacker modified the greetings, see
+//  CRYPT keys then knows that an attacker modified the greetings, see
 //  http://rfc.zeromq.org/spec:55.
-const char curve2_supported_property[] = "Curve2-Supported";
+const char crypt_supported_property[] = "Crypt-Supported";
 
 class curve_encoding_t
 {

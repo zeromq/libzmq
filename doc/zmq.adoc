@@ -205,13 +205,13 @@ Derive a CURVE public key from a secret key::
  * xref:zmq_curve_public.adoc[zmq_curve_public]
 
 Post-quantum authentication and encryption::
- * xref:zmq_curve2.adoc[zmq_curve2]
+ * xref:zmq_crypt.adoc[zmq_crypt]
 
-Generate a CURVE2 keypair in armored text format::
- * xref:zmq_curve2_keypair.adoc[zmq_curve2_keypair]
+Generate a CRYPT keypair in armored text format::
+ * xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair]
 
-Derive a CURVE2 public key from a secret key::
- * xref:zmq_curve2_public.adoc[zmq_curve2_public]
+Derive a CRYPT public key from a secret key::
+ * xref:zmq_crypt_public.adoc[zmq_crypt_public]
 
 Converting keys to/from armoured text strings::
  * xref:zmq_z85_decode.adoc[zmq_z85_decode]

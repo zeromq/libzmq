@@ -6,7 +6,7 @@
 #include <set>
 
 #include "options.hpp"
-#include "curve2_tools.hpp"
+#include "crypt_tools.hpp"
 #include "err.hpp"
 #include "macros.hpp"
 
@@ -212,7 +212,7 @@ zmq::options_t::options_t () :
     curve_public_key_set (false),
     curve_secret_key_set (false),
     curve_server_key_set (false),
-    curve2_secret_key_set (false),
+    crypt_secret_key_set (false),
     gss_principal_nt (ZMQ_GSSAPI_NT_HOSTBASED),
     gss_service_principal_nt (ZMQ_GSSAPI_NT_HOSTBASED),
     gss_plaintext (false),
@@ -249,7 +249,7 @@ zmq::options_t::options_t () :
     norm_push_enable (false),
     busy_poll (0)
 {
-    memset (curve2_secret_key, 0, CURVE2_SECRETKEYSIZE);
+    memset (crypt_secret_key, 0, CRYPT_SECRETKEYSIZE);
     memset (curve_public_key, 0, CURVE_KEYSIZE);
     memset (curve_secret_key, 0, CURVE_KEYSIZE);
     memset (curve_server_key, 0, CURVE_KEYSIZE);
@@ -276,27 +276,26 @@ static void erase (void *data_, size_t size_)
 zmq::options_t::~options_t ()
 {
     erase (curve_secret_key, sizeof curve_secret_key);
-    erase (curve2_secret_key, sizeof curve2_secret_key);
+    erase (crypt_secret_key, sizeof crypt_secret_key);
     if (!plain_password.empty ())
         erase (&plain_password[0], plain_password.size ());
 }
 
-#ifdef ZMQ_HAVE_CURVE2
-static bool has_curve2_key (const zmq::options_t &options_)
+#ifdef ZMQ_HAVE_CRYPT
+static bool has_crypt_key (const zmq::options_t &options_)
 {
-    return options_.curve2_secret_key_set
-           || !options_.curve2_public_key.empty ()
-           || !options_.curve2_server_key.empty ();
+    return options_.crypt_secret_key_set || !options_.crypt_public_key.empty ()
+           || !options_.crypt_server_key.empty ();
 }
 #endif
 
 //  Setting a CURVE key or ZMQ_CURVE_SERVER must not depend on whether this is
-//  done before or after setting the CURVE2 keys.
+//  done before or after setting the CRYPT keys.
 static int curve_mechanism (const zmq::options_t &options_)
 {
-#ifdef ZMQ_HAVE_CURVE2
-    if (has_curve2_key (options_))
-        return ZMQ_CURVE2;
+#ifdef ZMQ_HAVE_CRYPT
+    if (has_crypt_key (options_))
+        return ZMQ_CRYPT;
 #else
     LIBZMQ_UNUSED (options_);
 #endif
@@ -347,8 +346,8 @@ int zmq::options_t::set_curve_key (uint8_t *destination_,
 
 bool zmq::options_t::supports_curve () const
 {
-#ifdef ZMQ_HAVE_CURVE2
-    if (mechanism == ZMQ_CURVE2)
+#ifdef ZMQ_HAVE_CRYPT
+    if (mechanism == ZMQ_CRYPT)
         return as_server ? curve_secret_key_set
                          : curve_public_key_set && curve_secret_key_set
                              && curve_server_key_set;
@@ -356,29 +355,29 @@ bool zmq::options_t::supports_curve () const
     return mechanism == ZMQ_CURVE;
 }
 
-int zmq::options_t::check_curve2_keys ()
+int zmq::options_t::check_crypt_keys ()
 {
-#ifdef ZMQ_HAVE_CURVE2
-    if (mechanism != ZMQ_CURVE2)
+#ifdef ZMQ_HAVE_CRYPT
+    if (mechanism != ZMQ_CRYPT)
         return 0;
 
-    bool valid = as_server ? curve2_secret_key_set
-                           : curve2_server_key.size () == CURVE2_PUBLICKEYSIZE;
+    bool valid = as_server ? crypt_secret_key_set
+                           : crypt_server_key.size () == CRYPT_PUBLICKEYSIZE;
 
     //  A public key is useless without its secret key
-    if (!curve2_public_key.empty () && !curve2_secret_key_set)
+    if (!crypt_public_key.empty () && !crypt_secret_key_set)
         valid = false;
 
     if (valid && !as_server)
-        valid = curve2_is_valid_public_key (&curve2_server_key[0]);
+        valid = crypt_is_valid_public_key (&crypt_server_key[0]);
 
-    if (valid && curve2_secret_key_set) {
-        curve2_own_public_key.resize (CURVE2_PUBLICKEYSIZE);
+    if (valid && crypt_secret_key_set) {
+        crypt_own_public_key.resize (CRYPT_PUBLICKEYSIZE);
         valid =
-          zmq::curve2_public_key (&curve2_own_public_key[0], curve2_secret_key)
+          zmq::crypt_public_key (&crypt_own_public_key[0], crypt_secret_key)
             == 0
-          && (curve2_public_key.empty ()
-              || curve2_public_key == curve2_own_public_key);
+          && (crypt_public_key.empty ()
+              || crypt_public_key == crypt_own_public_key);
     }
 
     if (!valid) {
@@ -389,13 +388,13 @@ int zmq::options_t::check_curve2_keys ()
     return 0;
 }
 
-#ifdef ZMQ_HAVE_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
 //  Reads a key in binary format, or in Z85 format with a terminating null.
 //  Returns false, and does not change destination_, if the key is not valid.
-static bool read_curve2_key (uint8_t *destination_,
-                             size_t key_size_,
-                             const void *optval_,
-                             size_t optvallen_)
+static bool read_crypt_key (uint8_t *destination_,
+                            size_t key_size_,
+                            const void *optval_,
+                            size_t optvallen_)
 {
     if (!optval_)
         return false;
@@ -417,28 +416,28 @@ static bool read_curve2_key (uint8_t *destination_,
     return valid;
 }
 
-static bool set_curve2_public_key (std::vector<uint8_t> *destination_,
-                                   const void *optval_,
-                                   size_t optvallen_)
+static bool set_crypt_public_key (std::vector<uint8_t> *destination_,
+                                  const void *optval_,
+                                  size_t optvallen_)
 {
-    std::vector<uint8_t> key (CURVE2_PUBLICKEYSIZE);
-    if (!read_curve2_key (&key[0], key.size (), optval_, optvallen_))
+    std::vector<uint8_t> key (CRYPT_PUBLICKEYSIZE);
+    if (!read_crypt_key (&key[0], key.size (), optval_, optvallen_))
         return false;
     destination_->swap (key);
     return true;
 }
 
-//  Returns false if the CURVE2 handshake would fail with this ZMQ_MAXMSGSIZE.
-static bool is_curve2_max_msg_size (int64_t maxmsgsize_)
+//  Returns false if the CRYPT handshake would fail with this ZMQ_MAXMSGSIZE.
+static bool is_crypt_max_msg_size (int64_t maxmsgsize_)
 {
     return maxmsgsize_ < 0
-           || maxmsgsize_ >= static_cast<int64_t> (zmq::curve2_max_hello_size);
+           || maxmsgsize_ >= static_cast<int64_t> (zmq::crypt_max_hello_size);
 }
 
-static int do_getsockopt_curve2_key (void *const optval_,
-                                     const size_t *const optvallen_,
-                                     const uint8_t *key_,
-                                     size_t key_size_)
+static int do_getsockopt_crypt_key (void *const optval_,
+                                    const size_t *const optvallen_,
+                                    const uint8_t *key_,
+                                    size_t key_size_)
 {
     if (key_ && *optvallen_ == key_size_) {
         memcpy (optval_, key_, key_size_);
@@ -578,11 +577,11 @@ int zmq::options_t::setsockopt (int option_,
             break;
 
         case ZMQ_MAXMSGSIZE:
-#ifdef ZMQ_HAVE_CURVE2
-            if (has_curve2_key (*this)) {
+#ifdef ZMQ_HAVE_CRYPT
+            if (has_crypt_key (*this)) {
                 int64_t size = -1;
                 if (do_setsockopt (optval_, optvallen_, &size) == 0
-                    && is_curve2_max_msg_size (size)) {
+                    && is_crypt_max_msg_size (size)) {
                     maxmsgsize = size;
                     return 0;
                 }
@@ -953,32 +952,32 @@ int zmq::options_t::setsockopt (int option_,
             return do_setsockopt_int_as_bool_relaxed (optval_, optvallen_,
                                                       &multicast_loop);
 
-#ifdef ZMQ_HAVE_CURVE2
-        case ZMQ_CURVE2_PUBLICKEY:
-            if (is_curve2_max_msg_size (maxmsgsize)
-                && set_curve2_public_key (&curve2_public_key, optval_,
-                                          optvallen_)) {
-                mechanism = ZMQ_CURVE2;
+#ifdef ZMQ_HAVE_CRYPT
+        case ZMQ_CRYPT_PUBLICKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && set_crypt_public_key (&crypt_public_key, optval_,
+                                         optvallen_)) {
+                mechanism = ZMQ_CRYPT;
                 return 0;
             }
             break;
 
-        case ZMQ_CURVE2_SECRETKEY:
-            if (is_curve2_max_msg_size (maxmsgsize)
-                && read_curve2_key (curve2_secret_key, CURVE2_SECRETKEYSIZE,
-                                    optval_, optvallen_)) {
-                curve2_secret_key_set = true;
-                mechanism = ZMQ_CURVE2;
+        case ZMQ_CRYPT_SECRETKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && read_crypt_key (crypt_secret_key, CRYPT_SECRETKEYSIZE,
+                                   optval_, optvallen_)) {
+                crypt_secret_key_set = true;
+                mechanism = ZMQ_CRYPT;
                 return 0;
             }
             break;
 
-        case ZMQ_CURVE2_SERVERKEY:
-            if (is_curve2_max_msg_size (maxmsgsize)
-                && set_curve2_public_key (&curve2_server_key, optval_,
-                                          optvallen_)) {
+        case ZMQ_CRYPT_SERVERKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && set_crypt_public_key (&crypt_server_key, optval_,
+                                         optvallen_)) {
                 as_server = 0;
-                mechanism = ZMQ_CURVE2;
+                mechanism = ZMQ_CRYPT;
                 return 0;
             }
             break;
@@ -1524,24 +1523,24 @@ int zmq::options_t::getsockopt (int option_,
             }
             break;
 
-#ifdef ZMQ_HAVE_CURVE2
-        case ZMQ_CURVE2_PUBLICKEY:
-            return do_getsockopt_curve2_key (
+#ifdef ZMQ_HAVE_CRYPT
+        case ZMQ_CRYPT_PUBLICKEY:
+            return do_getsockopt_crypt_key (
               optval_, optvallen_,
-              curve2_public_key.empty () ? NULL : &curve2_public_key[0],
-              CURVE2_PUBLICKEYSIZE);
+              crypt_public_key.empty () ? NULL : &crypt_public_key[0],
+              CRYPT_PUBLICKEYSIZE);
 
-        case ZMQ_CURVE2_SECRETKEY:
-            return do_getsockopt_curve2_key (
+        case ZMQ_CRYPT_SECRETKEY:
+            return do_getsockopt_crypt_key (
               optval_, optvallen_,
-              curve2_secret_key_set ? curve2_secret_key : NULL,
-              CURVE2_SECRETKEYSIZE);
+              crypt_secret_key_set ? crypt_secret_key : NULL,
+              CRYPT_SECRETKEYSIZE);
 
-        case ZMQ_CURVE2_SERVERKEY:
-            return do_getsockopt_curve2_key (
+        case ZMQ_CRYPT_SERVERKEY:
+            return do_getsockopt_crypt_key (
               optval_, optvallen_,
-              curve2_server_key.empty () ? NULL : &curve2_server_key[0],
-              CURVE2_PUBLICKEYSIZE);
+              crypt_server_key.empty () ? NULL : &crypt_server_key[0],
+              CRYPT_PUBLICKEYSIZE);
 #endif
 
 #ifdef ZMQ_BUILD_DRAFT_API

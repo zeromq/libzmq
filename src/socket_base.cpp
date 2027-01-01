@@ -35,7 +35,7 @@
 #include "config.hpp"
 #include "pipe.hpp"
 #include "err.hpp"
-#include "curve2_tools.hpp"
+#include "crypt_tools.hpp"
 #include "ctx.hpp"
 #include "likely.hpp"
 #include "msg.hpp"
@@ -557,12 +557,12 @@ int zmq::socket_base_t::bind (const char *endpoint_uri_)
         return -1;
     }
 
-    if (options.check_curve2_keys () != 0)
+    if (options.check_crypt_keys () != 0)
         return -1;
 
-#if defined ZMQ_HAVE_CURVE2 && defined ZMQ_HAVE_WS
-    //  CURVE2 is not defined for WebSocket yet, so we can only use CURVE there.
-    if (options.mechanism == ZMQ_CURVE2 && !options.supports_curve ()
+#if defined ZMQ_HAVE_CRYPT && defined ZMQ_HAVE_WS
+    //  CRYPT is not defined for WebSocket yet, so we can only use CURVE there.
+    if (options.mechanism == ZMQ_CRYPT && !options.supports_curve ()
         && (protocol == protocol_name::ws
 #ifdef ZMQ_HAVE_WSS
             || protocol == protocol_name::wss
@@ -837,12 +837,12 @@ int zmq::socket_base_t::connect_internal (const char *endpoint_uri_)
         return -1;
     }
 
-    if (options.check_curve2_keys () != 0)
+    if (options.check_crypt_keys () != 0)
         return -1;
 
-#if defined ZMQ_HAVE_CURVE2 && defined ZMQ_HAVE_WS
-    //  CURVE2 is not defined for WebSocket yet, so we can only use CURVE there.
-    if (options.mechanism == ZMQ_CURVE2 && !options.supports_curve ()
+#if defined ZMQ_HAVE_CRYPT && defined ZMQ_HAVE_WS
+    //  CRYPT is not defined for WebSocket yet, so we can only use CURVE there.
+    if (options.mechanism == ZMQ_CRYPT && !options.supports_curve ()
         && (protocol == protocol_name::ws
 #ifdef ZMQ_HAVE_WSS
             || protocol == protocol_name::wss

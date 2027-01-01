@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
-#ifndef __ZMQ_CURVE2_CLIENT_HPP_INCLUDED__
-#define __ZMQ_CURVE2_CLIENT_HPP_INCLUDED__
+#ifndef __ZMQ_CRYPT_CLIENT_HPP_INCLUDED__
+#define __ZMQ_CRYPT_CLIENT_HPP_INCLUDED__
 
-#include "curve2_tools.hpp"
+#include "crypt_tools.hpp"
 
-#ifdef ZMQ_HAVE_CURVE2
+#ifdef ZMQ_HAVE_CRYPT
 
 #include "curve_mechanism_base.hpp"
 #include "options.hpp"
@@ -15,13 +15,13 @@ namespace zmq
 class msg_t;
 class session_base_t;
 
-class curve2_client_t ZMQ_FINAL : public curve_mechanism_base_t
+class crypt_client_t ZMQ_FINAL : public curve_mechanism_base_t
 {
   public:
-    curve2_client_t (session_base_t *session_,
-                     const options_t &options_,
-                     const uint8_t (&prologue_)[curve2_prologue_size]);
-    ~curve2_client_t () ZMQ_FINAL;
+    crypt_client_t (session_base_t *session_,
+                    const options_t &options_,
+                    const uint8_t (&prologue_)[crypt_prologue_size]);
+    ~crypt_client_t () ZMQ_FINAL;
 
     // mechanism implementation
     int next_handshake_command (msg_t *msg_) ZMQ_FINAL;
@@ -44,9 +44,9 @@ class curve2_client_t ZMQ_FINAL : public curve_mechanism_base_t
     //  Current FSM state
     state_t _state;
 
-    curve2_client_handshake_t _handshake;
+    crypt_client_handshake_t _handshake;
 
-    curve2_message_sequence_t _received;
+    crypt_message_sequence_t _received;
 
     int produce_hello (msg_t *msg_);
     int process_welcome (const uint8_t *msg_data_, size_t msg_size_);

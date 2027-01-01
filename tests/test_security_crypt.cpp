@@ -37,7 +37,7 @@ const int secret_key_size = 32;
 const size_t z85_public_key_size = 1521;
 const size_t z85_secret_key_size = 41;
 
-//  Lowest ZMQ_MAXMSGSIZE that CURVE2 accepts
+//  Lowest ZMQ_MAXMSGSIZE that CRYPT accepts
 const int min_max_msg_size = 3576;
 
 //  How long to wait for something that must not happen
@@ -58,8 +58,8 @@ static keys_t other_keys;
 //  Which keys a socket has
 enum
 {
-    curve = 1,
-    curve2 = 2,
+    curve_key = 1,
+    crypt_key = 2,
     anonymous = 4
 };
 
@@ -68,7 +68,7 @@ static void generate (keys_t *keys_)
     TEST_ASSERT_SUCCESS_ERRNO (
       zmq_curve_keypair (keys_->public_key, keys_->secret_key));
     TEST_ASSERT_SUCCESS_ERRNO (
-      zmq_curve2_keypair (keys_->public_key2, keys_->secret_key2));
+      zmq_crypt_keypair (keys_->public_key2, keys_->secret_key2));
 }
 
 static void set_string (void *socket_, int option_, const char *value_)
@@ -87,21 +87,21 @@ static void configure_server (void *socket_, int mechanisms_)
 {
     set_int (socket_, ZMQ_LINGER, 0);
     set_int (socket_, ZMQ_CURVE_SERVER, 1);
-    if (mechanisms_ & curve)
+    if (mechanisms_ & curve_key)
         set_string (socket_, ZMQ_CURVE_SECRETKEY, server_keys.secret_key);
-    if (mechanisms_ & curve2)
-        set_string (socket_, ZMQ_CURVE2_SECRETKEY, server_keys.secret_key2);
+    if (mechanisms_ & crypt_key)
+        set_string (socket_, ZMQ_CRYPT_SECRETKEY, server_keys.secret_key2);
 }
 
 static void configure_client (void *socket_, int mechanisms_)
 {
     set_int (socket_, ZMQ_LINGER, 0);
-    if (mechanisms_ & curve2) {
-        set_string (socket_, ZMQ_CURVE2_SERVERKEY, server_keys.public_key2);
+    if (mechanisms_ & crypt_key) {
+        set_string (socket_, ZMQ_CRYPT_SERVERKEY, server_keys.public_key2);
         if (!(mechanisms_ & anonymous))
-            set_string (socket_, ZMQ_CURVE2_SECRETKEY, client_keys.secret_key2);
+            set_string (socket_, ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2);
     }
-    if (mechanisms_ & curve) {
+    if (mechanisms_ & curve_key) {
         set_string (socket_, ZMQ_CURVE_SERVERKEY, server_keys.public_key);
         set_string (socket_, ZMQ_CURVE_PUBLICKEY, client_keys.public_key);
         set_string (socket_, ZMQ_CURVE_SECRETKEY, client_keys.secret_key);
@@ -248,17 +248,17 @@ static void test_key_option (int option_, const char *z85_, size_t size_)
     received_size = sizeof mechanism;
     TEST_ASSERT_SUCCESS_ERRNO (
       zmq_getsockopt (socket, ZMQ_MECHANISM, &mechanism, &received_size));
-    TEST_ASSERT_EQUAL_INT (ZMQ_CURVE2, mechanism);
+    TEST_ASSERT_EQUAL_INT (ZMQ_CRYPT, mechanism);
     test_context_socket_close (socket);
 }
 
 void test_options ()
 {
-    test_key_option (ZMQ_CURVE2_PUBLICKEY, client_keys.public_key2,
+    test_key_option (ZMQ_CRYPT_PUBLICKEY, client_keys.public_key2,
                      public_key_size);
-    test_key_option (ZMQ_CURVE2_SECRETKEY, client_keys.secret_key2,
+    test_key_option (ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2,
                      secret_key_size);
-    test_key_option (ZMQ_CURVE2_SERVERKEY, client_keys.public_key2,
+    test_key_option (ZMQ_CRYPT_SERVERKEY, client_keys.public_key2,
                      public_key_size);
 }
 
@@ -266,11 +266,11 @@ void test_keypair ()
 {
     char public_key[z85_public_key_size];
     TEST_ASSERT_SUCCESS_ERRNO (
-      zmq_curve2_public (public_key, client_keys.secret_key2));
+      zmq_crypt_public (public_key, client_keys.secret_key2));
     TEST_ASSERT_EQUAL_STRING (client_keys.public_key2, public_key);
-    TEST_ASSERT_FAILURE_ERRNO (EINVAL, zmq_curve2_public (public_key, "short"));
+    TEST_ASSERT_FAILURE_ERRNO (EINVAL, zmq_crypt_public (public_key, "short"));
     TEST_ASSERT_FAILURE_ERRNO (
-      EINVAL, zmq_curve2_public (public_key, client_keys.public_key2));
+      EINVAL, zmq_crypt_public (public_key, client_keys.public_key2));
 }
 
 //  zmq_bind and zmq_connect must fail if the keys are not complete, or do not
@@ -329,11 +329,11 @@ void test_key_validation ()
                             client_keys.secret_key);
             }
             if (c.public_key)
-                set_string (socket, ZMQ_CURVE2_PUBLICKEY, c.public_key);
+                set_string (socket, ZMQ_CRYPT_PUBLICKEY, c.public_key);
             if (c.server_key)
-                set_string (socket, ZMQ_CURVE2_SERVERKEY, c.server_key);
+                set_string (socket, ZMQ_CRYPT_SERVERKEY, c.server_key);
             if (c.secret_key)
-                set_string (socket, ZMQ_CURVE2_SECRETKEY, c.secret_key);
+                set_string (socket, ZMQ_CRYPT_SECRETKEY, c.secret_key);
             if (variant == 2) {
                 set_string (socket, ZMQ_CURVE_SERVERKEY,
                             server_keys.public_key);
@@ -399,41 +399,42 @@ static void test_mismatch (int server_, int client_)
     pair.close ();
 }
 
-void test_curve2 ()
+void test_crypt ()
 {
-    test_success (curve2, curve2, ZMQ_CURVE2);
+    test_success (crypt_key, crypt_key, ZMQ_CRYPT);
 }
 
-void test_curve2_anonymous ()
+void test_crypt_anonymous ()
 {
-    test_success (curve2, curve2 | anonymous, ZMQ_CURVE2);
+    test_success (crypt_key, crypt_key | anonymous, ZMQ_CRYPT);
 }
 
 void test_both_mechanisms ()
 {
-    test_success (curve | curve2, curve | curve2, ZMQ_CURVE2);
-    test_success (curve | curve2, curve | curve2 | anonymous, ZMQ_CURVE2);
-    test_success (curve | curve2, curve2, ZMQ_CURVE2);
-    test_success (curve2, curve | curve2, ZMQ_CURVE2);
+    test_success (curve_key | crypt_key, curve_key | crypt_key, ZMQ_CRYPT);
+    test_success (curve_key | crypt_key, curve_key | crypt_key | anonymous,
+                  ZMQ_CRYPT);
+    test_success (curve_key | crypt_key, crypt_key, ZMQ_CRYPT);
+    test_success (crypt_key, curve_key | crypt_key, ZMQ_CRYPT);
 }
 
 void test_fallback ()
 {
-    test_success (curve | curve2, curve, ZMQ_CURVE);
-    test_success (curve, curve | curve2, ZMQ_CURVE);
-    test_success (curve, curve, ZMQ_CURVE);
+    test_success (curve_key | crypt_key, curve_key, ZMQ_CURVE);
+    test_success (curve_key, curve_key | crypt_key, ZMQ_CURVE);
+    test_success (curve_key, curve_key, ZMQ_CURVE);
 }
 
 void test_no_fallback ()
 {
-    test_mismatch (curve2, curve);
-    test_mismatch (curve, curve2);
+    test_mismatch (crypt_key, curve_key);
+    test_mismatch (curve_key, crypt_key);
 }
 
 //  A client with incomplete CURVE keys must not fall back to CURVE
 void test_incomplete_curve_keys ()
 {
-    pair_t pair (curve, curve2);
+    pair_t pair (curve_key, crypt_key);
     set_string (pair.client, ZMQ_CURVE_SERVERKEY, server_keys.public_key);
     pair.bind ();
     pair.connect ();
@@ -443,15 +444,15 @@ void test_incomplete_curve_keys ()
 
 void test_null_client ()
 {
-    test_mismatch (curve2, 0);
-    test_mismatch (curve | curve2, 0);
+    test_mismatch (crypt_key, 0);
+    test_mismatch (curve_key | crypt_key, 0);
 }
 
 //  Two servers wait for each other, until the handshake times out
 void test_two_servers ()
 {
-    pair_t pair (curve2, 0);
-    configure_server (pair.client, curve2);
+    pair_t pair (crypt_key, 0);
+    configure_server (pair.client, crypt_key);
     set_int (pair.server, ZMQ_HANDSHAKE_IVL, 200);
     set_int (pair.client, ZMQ_HANDSHAKE_IVL, 200);
     pair.bind ();
@@ -468,9 +469,9 @@ void test_two_servers ()
 
 void test_two_clients ()
 {
-    pair_t pair (0, curve2);
+    pair_t pair (0, crypt_key);
     set_int (pair.server, ZMQ_CURVE_SERVER, 0);
-    configure_client (pair.server, curve2);
+    configure_client (pair.server, crypt_key);
     pair.bind ();
     pair.connect ();
     expect_error (pair, ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
@@ -479,8 +480,8 @@ void test_two_clients ()
 
 void test_wrong_server_key ()
 {
-    pair_t pair (curve2, curve2);
-    set_string (pair.client, ZMQ_CURVE2_SERVERKEY, other_keys.public_key2);
+    pair_t pair (crypt_key, crypt_key);
+    set_string (pair.client, ZMQ_CRYPT_SERVERKEY, other_keys.public_key2);
     pair.bind ();
     pair.connect ();
     expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
@@ -510,9 +511,9 @@ void test_max_msg_size_option ()
     {
         int option;
         const char *key;
-    } options[] = {{ZMQ_CURVE2_PUBLICKEY, client_keys.public_key2},
-                   {ZMQ_CURVE2_SECRETKEY, client_keys.secret_key2},
-                   {ZMQ_CURVE2_SERVERKEY, server_keys.public_key2}};
+    } options[] = {{ZMQ_CRYPT_PUBLICKEY, client_keys.public_key2},
+                   {ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2},
+                   {ZMQ_CRYPT_SERVERKEY, server_keys.public_key2}};
     for (size_t i = 0; i < sizeof options / sizeof options[0]; ++i) {
         const int option = options[i].option;
         const char *const key = options[i].key;
@@ -541,7 +542,7 @@ void test_max_msg_size_option ()
           EINVAL, zmq_setsockopt (socket, option, key, key_size));
         TEST_ASSERT_FAILURE_ERRNO (
           EINVAL, zmq_getsockopt (socket, option, received, &received_size));
-        //  CURVE is not affected, also after CURVE2 was refused
+        //  CURVE is not affected, also after CRYPT was refused
         set_string (socket, ZMQ_CURVE_SECRETKEY, client_keys.secret_key);
         TEST_ASSERT_SUCCESS_ERRNO (set_max_msg_size (socket, 1000));
         TEST_ASSERT_SUCCESS_ERRNO (set_max_msg_size (socket, min_max_msg_size));
@@ -552,7 +553,7 @@ void test_max_msg_size_option ()
 
 void test_max_msg_size ()
 {
-    const int mechanisms[] = {curve2, curve | curve2};
+    const int mechanisms[] = {crypt_key, curve_key | crypt_key};
     for (int i = 0; i < 2; ++i) {
         pair_t pair (mechanisms[i], mechanisms[1 - i]);
         TEST_ASSERT_SUCCESS_ERRNO (
@@ -562,7 +563,7 @@ void test_max_msg_size ()
         pair.bind ();
         pair.connect ();
         //  The smallest limit is enough for the handshake
-        pair.expect_success (ZMQ_CURVE2);
+        pair.expect_success (ZMQ_CRYPT);
         const std::string large (min_max_msg_size, 'x');
         send_string_expect_success (pair.client, large.c_str (), 0);
         expect_no_message (pair.server);
@@ -581,10 +582,10 @@ static void expect_large_message (void *socket_, const std::string &expected_)
 
 void test_large_messages ()
 {
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     pair.bind ();
     pair.connect ();
-    pair.expect_success (ZMQ_CURVE2);
+    pair.expect_success (ZMQ_CRYPT);
     std::string text;
     for (int i = 0; i < 20; ++i) {
         text.assign (1 << i, static_cast<char> ('a' + i));
@@ -624,19 +625,19 @@ static void test_pub_sub (int pub_, int sub_)
 
 void test_pub_sub_all ()
 {
-    test_pub_sub (curve2, curve2);
-    test_pub_sub (curve | curve2, curve);
-    test_pub_sub (curve, curve | curve2);
+    test_pub_sub (crypt_key, crypt_key);
+    test_pub_sub (curve_key | crypt_key, curve_key);
+    test_pub_sub (curve_key, curve_key | crypt_key);
 }
 
 void test_heartbeat ()
 {
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     set_int (pair.client, ZMQ_HEARTBEAT_IVL, 20);
     set_int (pair.server, ZMQ_HEARTBEAT_IVL, 20);
     pair.bind ();
     pair.connect ();
-    pair.expect_success (ZMQ_CURVE2);
+    pair.expect_success (ZMQ_CRYPT);
     msleep (short_timeout);
     bounce (pair.server, pair.client);
     TEST_ASSERT_EQUAL_INT (
@@ -676,7 +677,7 @@ static void zap_handler (void *socket_)
             zmq_getsockopt (handler, ZMQ_RCVMORE, &more, &more_size);
             assert (more || i == 6);
         }
-        assert (mechanism == "CURVE2");
+        assert (mechanism == "CRYPT");
         zmq_send (handler, "1.0", 3, ZMQ_SNDMORE);
         zmq_send (handler, request_id.data (), request_id.size (), ZMQ_SNDMORE);
         zmq_send (handler, status, 3, ZMQ_SNDMORE);
@@ -708,12 +709,12 @@ test_zap_status (int client_, const char *status_, int event_, int value_)
     zap_status = status_;
     void *thread = zmq_threadstart (&zap_handler, handler);
 
-    pair_t pair (curve2, client_);
+    pair_t pair (crypt_key, client_);
     set_string (pair.server, ZMQ_ZAP_DOMAIN, "TEST");
     pair.bind ();
     pair.connect ();
     if (event_ == ZMQ_EVENT_HANDSHAKE_SUCCEEDED)
-        pair.expect_success (ZMQ_CURVE2);
+        pair.expect_success (ZMQ_CRYPT);
     else {
         //  This fails if the client was already refused
         zmq_send (pair.client, "x", 1, ZMQ_DONTWAIT);
@@ -742,10 +743,10 @@ test_zap_status (int client_, const char *status_, int event_, int value_)
 
 void test_zap ()
 {
-    const int mechanisms[] = {curve2, curve2 | anonymous};
+    const int mechanisms[] = {crypt_key, crypt_key | anonymous};
     for (int i = 0; i < 2; ++i) {
         test_zap_status (mechanisms[i], "200", ZMQ_EVENT_HANDSHAKE_SUCCEEDED,
-                         ZMQ_CURVE2);
+                         ZMQ_CRYPT);
         test_zap_status (mechanisms[i], "300", ZMQ_EVENT_HANDSHAKE_FAILED_AUTH,
                          300);
         test_zap_status (mechanisms[i], "400", ZMQ_EVENT_HANDSHAKE_FAILED_AUTH,
@@ -763,12 +764,12 @@ static void test_zap_retry (const char *status_)
     zap_status = status_;
     void *thread = zmq_threadstart (&zap_handler, handler);
 
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     set_string (pair.server, ZMQ_ZAP_DOMAIN, "TEST");
     pair.bind ();
     pair.connect ();
     expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_FAILED_NO_DETAIL, EPIPE);
-    expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_SUCCEEDED, ZMQ_CURVE2);
+    expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_SUCCEEDED, ZMQ_CRYPT);
     bounce (pair.server, pair.client);
     pair.close ();
     stop_zap_handler (handler, thread);
@@ -930,11 +931,11 @@ expect_attack_fails (int server_, int client_, const proxy_t &attack_)
 
 void test_proxy_without_attack ()
 {
-    pair_t pair (curve | curve2, curve | curve2);
+    pair_t pair (curve_key | crypt_key, curve_key | crypt_key);
     pair.bind ();
     proxy = proxy_t ();
     start_proxy (&pair);
-    pair.expect_success (ZMQ_CURVE2);
+    pair.expect_success (ZMQ_CRYPT);
     stop_proxy ();
     pair.close ();
 }
@@ -952,8 +953,8 @@ void test_downgrade ()
         attack.modifications[1].offset = minor_offset;
         attack.modifications[1].value = minor;
         attack.count = 2;
-        expect_attack_fails (curve2, curve | curve2, attack);
-        expect_attack_fails (curve | curve2, curve2, attack);
+        expect_attack_fails (crypt_key, curve_key | crypt_key, attack);
+        expect_attack_fails (curve_key | crypt_key, crypt_key, attack);
     }
 }
 
@@ -962,7 +963,7 @@ void test_downgrade ()
 void test_downgrade_to_curve ()
 {
     for (int minor = 0; minor < 2; ++minor) {
-        pair_t pair (curve | curve2, curve | curve2);
+        pair_t pair (curve_key | crypt_key, curve_key | crypt_key);
         set_int (pair.client, ZMQ_RECONNECT_IVL, 100);
         pair.bind ();
         proxy = proxy_t ();
@@ -997,7 +998,7 @@ void test_tampering ()
             attack.modifications[0].offset = offsets[i];
             attack.modifications[0].value = -1;
             attack.count = 1;
-            expect_attack_fails (curve2, curve2, attack);
+            expect_attack_fails (crypt_key, crypt_key, attack);
         }
 
     //  INITIATE, which follows HELLO
@@ -1006,7 +1007,7 @@ void test_tampering ()
     attack.modifications[0].offset = greeting_size + 9 + 3576 + 2 + 20;
     attack.modifications[0].value = -1;
     attack.count = 1;
-    expect_attack_fails (curve2, curve2, attack);
+    expect_attack_fails (crypt_key, crypt_key, attack);
 }
 
 //  An attacker can remove a MESSAGE command without breaking the encryption.
@@ -1018,13 +1019,13 @@ void test_removed_message ()
     //  Frame header, command name, nonce, flags, one octet of data, and MAC
     const size_t message_size = 2 + 8 + 8 + 1 + 1 + 16;
 
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     pair.bind ();
     proxy = proxy_t ();
     proxy.removed_offset = handshake_size + message_size;
     proxy.removed_size = message_size;
     start_proxy (&pair);
-    expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_SUCCEEDED, ZMQ_CURVE2);
+    expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_SUCCEEDED, ZMQ_CRYPT);
     send_string_expect_success (pair.client, "1", 0);
     send_string_expect_success (pair.client, "2", 0);
     send_string_expect_success (pair.client, "3", 0);
@@ -1040,7 +1041,7 @@ void test_removed_message ()
 //  The proxy makes the client look like an older one.
 void test_fallback_to_3_0 ()
 {
-    pair_t pair (curve | curve2, curve);
+    pair_t pair (curve_key | crypt_key, curve_key);
     pair.bind ();
     proxy = proxy_t ();
     proxy.modifications[0].to_server = true;
@@ -1084,16 +1085,20 @@ struct greeting_case_t
 };
 
 //  A peer sends its minor version number without waiting for the other one. If
-//  it has CURVE2 keys, it sends its mechanism only when it knows the version of
+//  it has CRYPT keys, it sends its mechanism only when it knows the version of
 //  the other peer.
 void test_greeting ()
 {
     const greeting_case_t cases[] = {
-      {curve, 3, 0, 1, "CURVE"},           {curve, 3, 2, 1, "CURVE"},
-      {curve2, 3, 1, 2, "CURVE2"},         {curve2, 3, 2, 2, "CURVE2"},
-      {curve | curve2, 3, 0, 2, "CURVE"},  {curve | curve2, 3, 1, 2, "CURVE"},
-      {curve | curve2, 3, 2, 2, "CURVE2"}, {curve | curve2, 3, 3, 2, "CURVE2"},
-      {curve | curve2, 4, 0, 2, "CURVE2"},
+      {curve_key, 3, 0, 1, "CURVE"},
+      {curve_key, 3, 2, 1, "CURVE"},
+      {crypt_key, 3, 1, 2, "CRYPT"},
+      {crypt_key, 3, 2, 2, "CRYPT"},
+      {curve_key | crypt_key, 3, 0, 2, "CURVE"},
+      {curve_key | crypt_key, 3, 1, 2, "CURVE"},
+      {curve_key | crypt_key, 3, 2, 2, "CRYPT"},
+      {curve_key | crypt_key, 3, 3, 2, "CRYPT"},
+      {curve_key | crypt_key, 4, 0, 2, "CRYPT"},
     };
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
@@ -1112,7 +1117,7 @@ void test_greeting ()
         receive (s, greeting, minor_offset + 1);
         TEST_ASSERT_EQUAL_INT_MESSAGE (c.expected_minor, greeting[minor_offset],
                                        message);
-        const bool waits = c.mechanisms != curve;
+        const bool waits = c.mechanisms != curve_key;
         TEST_ASSERT_EQUAL_INT_MESSAGE (
           !waits, is_readable (s, waits ? 50 : 5000), message);
 
@@ -1131,7 +1136,7 @@ void test_greeting ()
 
 void test_unencrypted_peers ()
 {
-    pair_t pair (curve | curve2, curve2);
+    pair_t pair (curve_key | crypt_key, crypt_key);
     pair.bind ();
 
     //  ZMTP/1.0 greeting and message, and a ZMTP/2.0 greeting and message
@@ -1154,11 +1159,11 @@ void test_unencrypted_peers ()
 
 static void test_raw_hello (const std::string &frame_, int expected_error_)
 {
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     pair.bind ();
     std::string greeting ("\xff\0\0\0\0\0\0\0\x01\x7f\x03\x02"
-                          "CURVE2",
-                          18);
+                          "CRYPT",
+                          17);
     greeting.resize (greeting_size);
     const std::string data = greeting + frame_;
     const fd_t s = connect_socket (pair.endpoint);
@@ -1205,7 +1210,7 @@ void test_large_handshake_command ()
 {
     const std::string metadata = "X-Large:" + std::string (65536, 'x');
     for (int i = 0; i < 2; ++i) {
-        pair_t pair (curve2, curve2);
+        pair_t pair (crypt_key, crypt_key);
         TEST_ASSERT_SUCCESS_ERRNO (
           zmq_setsockopt (i == 0 ? pair.client : pair.server, ZMQ_METADATA,
                           metadata.data (), metadata.size ()));
@@ -1228,12 +1233,12 @@ void test_forged_error ()
     char endpoint[MAX_SOCKET_STRING];
     const fd_t listener = bind_socket_resolve_port ("127.0.0.1", "0", endpoint);
     TEST_ASSERT_SUCCESS_RAW_ERRNO (listen (listener, 1));
-    pair_t pair (curve2, curve2);
+    pair_t pair (crypt_key, crypt_key);
     pair.connect (endpoint);
     const fd_t s = accept (listener, NULL, NULL);
     std::string data ("\xff\0\0\0\0\0\0\0\x01\x7f\x03\x02"
-                      "CURVE2",
-                      18);
+                      "CRYPT",
+                      17);
     data.resize (greeting_size);
     data += command ("\x05"
                      "ERROR\x03"
@@ -1255,15 +1260,15 @@ void test_websocket ()
 
     void *server = test_context_socket (ZMQ_DEALER);
     void *client = test_context_socket (ZMQ_DEALER);
-    configure_server (server, curve2);
-    configure_client (client, curve2);
+    configure_server (server, crypt_key);
+    configure_client (client, crypt_key);
     TEST_ASSERT_FAILURE_ERRNO (ENOCOMPATPROTO,
                                zmq_bind (server, "ws://127.0.0.1:*"));
     TEST_ASSERT_FAILURE_ERRNO (ENOCOMPATPROTO,
                                zmq_connect (client, "ws://127.0.0.1:1"));
 
-    configure_server (server, curve);
-    configure_client (client, curve);
+    configure_server (server, curve_key);
+    configure_client (client, curve_key);
     TEST_ASSERT_SUCCESS_ERRNO (zmq_bind (server, "ws://127.0.0.1:*"));
     char endpoint[MAX_SOCKET_STRING];
     size_t size = sizeof endpoint;
@@ -1290,7 +1295,7 @@ int main ()
     setup_test_environment ();
 
     UNITY_BEGIN ();
-    if (zmq_has ("curve2")) {
+    if (zmq_has ("crypt")) {
         generate (&server_keys);
         generate (&client_keys);
         generate (&other_keys);
@@ -1298,8 +1303,8 @@ int main ()
         RUN_TEST (test_options);
         RUN_TEST (test_keypair);
         RUN_TEST (test_key_validation);
-        RUN_TEST (test_curve2);
-        RUN_TEST (test_curve2_anonymous);
+        RUN_TEST (test_crypt);
+        RUN_TEST (test_crypt_anonymous);
         RUN_TEST (test_both_mechanisms);
         RUN_TEST (test_fallback);
         RUN_TEST (test_no_fallback);

@@ -18,7 +18,7 @@ zmq::curve_server_t::curve_server_t (session_base_t *session_,
                                      const std::string &peer_address_,
                                      const options_t &options_,
                                      const bool downgrade_sub_,
-                                     const bool curve2_fallback_) :
+                                     const bool crypt_fallback_) :
     mechanism_base_t (session_, options_),
     zap_client_common_handshake_t (
       session_, peer_address_, options_, sending_ready),
@@ -27,7 +27,7 @@ zmq::curve_server_t::curve_server_t (session_base_t *session_,
                             "CurveZMQMESSAGES",
                             "CurveZMQMESSAGEC",
                             downgrade_sub_),
-    _curve2_fallback (curve2_fallback_)
+    _crypt_fallback (crypt_fallback_)
 {
     int rc;
     //  Fetch our secret key from socket options
@@ -415,13 +415,13 @@ int zmq::curve_server_t::process_initiate (msg_t *msg_)
                               _cn_secret);
     zmq_assert (rc == 0);
 
-    //  Both peers have CURVE2 keys, so they only use CURVE if an attacker
+    //  Both peers have CRYPT keys, so they only use CURVE if an attacker
     //  modified the version numbers in the greetings. No messages were sent
     //  yet, and the client tries again when we close the connection.
-    if (_curve2_fallback
+    if (_crypt_fallback
         && has_property (&initiate_plaintext[crypto_box_ZEROBYTES + 128],
                          clen - crypto_box_ZEROBYTES - 128,
-                         curve2_supported_property)) {
+                         crypt_supported_property)) {
         session->get_socket ()->event_handshake_failed_protocol (
           session->get_endpoint (), ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
         errno = EPROTO;

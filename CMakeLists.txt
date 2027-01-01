@@ -263,7 +263,7 @@ option(WITH_LIBSODIUM "Use libsodium (required with ENABLE_CURVE)" OFF)
 option(WITH_LIBSODIUM_STATIC "Use static libsodium library" OFF)
 option(ENABLE_LIBSODIUM_RANDOMBYTES_CLOSE "Automatically close libsodium randombytes. Not threadsafe without getrandom()" ON)
 option(ENABLE_CURVE "Enable CURVE security" OFF)
-option(ENABLE_CURVE2 "Enable CURVE2 post-quantum security (requires ENABLE_CURVE and libsodium 1.0.22)" OFF)
+option(ENABLE_CRYPT "Enable CRYPT post-quantum security (requires ENABLE_CURVE and libsodium 1.0.22)" OFF)
 
 if(ENABLE_CURVE)
   # libsodium is currently the only CURVE provider
@@ -297,9 +297,9 @@ else() # ENABLE_CURVE
   message(STATUS "CURVE security is disabled")
 endif()
 
-if(ENABLE_CURVE2)
+if(ENABLE_CRYPT)
   if(NOT ZMQ_HAVE_CURVE)
-    message(FATAL_ERROR "ENABLE_CURVE2 set, but not ENABLE_CURVE")
+    message(FATAL_ERROR "ENABLE_CRYPT set, but not ENABLE_CURVE")
   endif()
   set(CMAKE_REQUIRED_INCLUDES_SAVED ${CMAKE_REQUIRED_INCLUDES})
   set(CMAKE_REQUIRED_INCLUDES ${CMAKE_REQUIRED_INCLUDES} ${SODIUM_INCLUDE_DIRS})
@@ -308,10 +308,10 @@ if(ENABLE_CURVE2)
   if(NOT HAVE_SODIUM_XWING)
     # Check again after the user has installed another version
     unset(HAVE_SODIUM_XWING CACHE)
-    message(FATAL_ERROR "ENABLE_CURVE2 requires libsodium 1.0.22 or newer")
+    message(FATAL_ERROR "ENABLE_CRYPT requires libsodium 1.0.22 or newer")
   endif()
-  message(STATUS "CURVE2 security is enabled")
-  set(ZMQ_HAVE_CURVE2 1)
+  message(STATUS "CRYPT security is enabled")
+  set(ZMQ_HAVE_CRYPT 1)
 endif()
 
 option(WITH_GSSAPI_KRB5 "Use libgssapi_krb5" OFF)
@@ -955,9 +955,9 @@ set(cxx-sources
     curve_mechanism_base.cpp
     curve_client.cpp
     curve_server.cpp
-    curve2_tools.cpp
-    curve2_client.cpp
-    curve2_server.cpp
+    crypt_tools.cpp
+    crypt_client.cpp
+    crypt_server.cpp
     dealer.cpp
     devpoll.cpp
     dgram.cpp
@@ -1067,9 +1067,9 @@ set(cxx-sources
     curve_client_tools.hpp
     curve_mechanism_base.hpp
     curve_server.hpp
-    curve2_tools.hpp
-    curve2_client.hpp
-    curve2_server.hpp
+    crypt_tools.hpp
+    crypt_client.hpp
+    crypt_server.hpp
     dbuffer.hpp
     dealer.hpp
     decoder.hpp

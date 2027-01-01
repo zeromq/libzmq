@@ -2,7 +2,7 @@
   "name": "curve-keygen-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Generates CURVE and CURVE2 keys for ZeroMQ in the browser",
+  "description": "Generates CURVE and CRYPT keys for ZeroMQ in the browser",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {

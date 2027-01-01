@@ -87,8 +87,8 @@ if(ZMQ_HAVE_CURVE)
     list(APPEND tests test_security_curve)
   endif()
 
-  if(ZMQ_HAVE_CURVE2)
-    list(APPEND tests test_security_curve2)
+  if(ZMQ_HAVE_CRYPT)
+    list(APPEND tests test_security_crypt)
   endif()
 
   if(NOT WIN32)

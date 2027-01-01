@@ -16,7 +16,7 @@
 zmq::curve_client_t::curve_client_t (session_base_t *session_,
                                      const options_t &options_,
                                      const bool downgrade_sub_,
-                                     const bool curve2_fallback_) :
+                                     const bool crypt_fallback_) :
     mechanism_base_t (session_, options_),
     curve_mechanism_base_t (session_,
                             options_,
@@ -27,7 +27,7 @@ zmq::curve_client_t::curve_client_t (session_base_t *session_,
     _tools (options_.curve_public_key,
             options_.curve_secret_key,
             options_.curve_server_key),
-    _curve2_fallback (curve2_fallback_)
+    _crypt_fallback (crypt_fallback_)
 {
 }
 
@@ -153,19 +153,19 @@ int zmq::curve_client_t::process_welcome (const uint8_t *msg_data_,
 
 int zmq::curve_client_t::produce_initiate (msg_t *msg_)
 {
-    //  Tell the server that we could have used CURVE2, so that it can detect
+    //  Tell the server that we could have used CRYPT, so that it can detect
     //  an attacker who modified the greetings.
     const size_t basic_length = basic_properties_len ();
     const size_t metadata_length =
       basic_length
-      + (_curve2_fallback ? property_len (curve2_supported_property, 0) : 0);
+      + (_crypt_fallback ? property_len (crypt_supported_property, 0) : 0);
     std::vector<unsigned char, secure_allocator_t<unsigned char> >
       metadata_plaintext (metadata_length);
 
     add_basic_properties (&metadata_plaintext[0], metadata_length);
-    if (_curve2_fallback)
+    if (_crypt_fallback)
         add_property (&metadata_plaintext[basic_length],
-                      metadata_length - basic_length, curve2_supported_property,
+                      metadata_length - basic_length, crypt_supported_property,
                       "", 0);
 
     const size_t msg_size =

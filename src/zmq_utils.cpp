@@ -9,7 +9,7 @@
 #include "atomic_counter.hpp"
 #include "atomic_ptr.hpp"
 #include "random.hpp"
-#include "curve2_tools.hpp"
+#include "crypt_tools.hpp"
 #include <assert.h>
 #include <new>
 
@@ -250,15 +250,15 @@ int zmq_curve_public (char *z85_public_key_, const char *z85_secret_key_)
 }
 
 //  --------------------------------------------------------------------------
-//  Generate a CURVE2 public/private keypair with libsodium.
+//  Generate a CRYPT public/private keypair with libsodium.
 //  The public key is a 1520 byte, and the private key a 40 byte, z85-encoded
 //  string.
 //  Returns 0 on success, -1 on failure, setting errno.
-//  Sets errno = ENOTSUP if CURVE2 is not available.
+//  Sets errno = ENOTSUP if CRYPT is not available.
 
-int zmq_curve2_keypair (char *z85_public_key_, char *z85_secret_key_)
+int zmq_crypt_keypair (char *z85_public_key_, char *z85_secret_key_)
 {
-#if defined(ZMQ_HAVE_CURVE2)
+#if defined(ZMQ_HAVE_CRYPT)
     uint8_t public_key[crypto_kem_xwing_PUBLICKEYBYTES];
     uint8_t secret_key[crypto_kem_xwing_SECRETKEYBYTES];
 
@@ -281,14 +281,14 @@ int zmq_curve2_keypair (char *z85_public_key_, char *z85_secret_key_)
 }
 
 //  --------------------------------------------------------------------------
-//  Derive the CURVE2 public key from a private key using libsodium.
+//  Derive the CRYPT public key from a private key using libsodium.
 //  Returns 0 on success, -1 on failure, setting errno.
 //  Sets errno = EINVAL if the private key is not valid.
-//  Sets errno = ENOTSUP if CURVE2 is not available.
+//  Sets errno = ENOTSUP if CRYPT is not available.
 
-int zmq_curve2_public (char *z85_public_key_, const char *z85_secret_key_)
+int zmq_crypt_public (char *z85_public_key_, const char *z85_secret_key_)
 {
-#if defined(ZMQ_HAVE_CURVE2)
+#if defined(ZMQ_HAVE_CRYPT)
     uint8_t public_key[crypto_kem_xwing_PUBLICKEYBYTES];
     uint8_t secret_key[crypto_kem_xwing_SECRETKEYBYTES];
 
@@ -301,7 +301,7 @@ int zmq_curve2_public (char *z85_public_key_, const char *z85_secret_key_)
 
     zmq::random_open ();
 
-    const int rc = zmq::curve2_public_key (public_key, secret_key);
+    const int rc = zmq::crypt_public_key (public_key, secret_key);
     zmq_assert (rc == 0);
     zmq_z85_encode (z85_public_key_, public_key, sizeof public_key);
     sodium_memzero (secret_key, sizeof secret_key);
