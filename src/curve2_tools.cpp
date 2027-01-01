@@ -135,12 +135,17 @@ void zmq::curve2_key_schedule_t::mix_hash (const uint8_t *data_, size_t size_)
 
 void zmq::curve2_key_schedule_t::mix_key (const uint8_t *secret_)
 {
-    uint8_t key[sizeof _chaining_key];
-    const int rc = crypto_kdf_hkdf_sha256_extract (
-      key, _chaining_key, sizeof _chaining_key, secret_, secret_size);
+    //  The chaining key is only used to derive keys, so the salt is derived
+    //  with a label of its own.
+    static const char label[] = "CHAIN";
+    uint8_t salt[sizeof _chaining_key];
+    int rc = crypto_kdf_hkdf_sha256_expand (salt, sizeof salt, label,
+                                            sizeof label - 1, _chaining_key);
     zmq_assert (rc == 0);
-    memcpy (_chaining_key, key, sizeof _chaining_key);
-    sodium_memzero (key, sizeof key);
+    rc = crypto_kdf_hkdf_sha256_extract (_chaining_key, salt, sizeof salt,
+                                         secret_, secret_size);
+    zmq_assert (rc == 0);
+    sodium_memzero (salt, sizeof salt);
 }
 
 void zmq::curve2_key_schedule_t::derive_key (const char *label_,
