@@ -39,6 +39,10 @@ struct options_t
 {
     options_t ();
 
+    //  Erases the secret keys and the password. Each socket, session and
+    //  engine has its own copy of the options.
+    ~options_t ();
+
     int set_curve_key (uint8_t *destination_,
                        bool *is_set_,
                        const void *optval_,

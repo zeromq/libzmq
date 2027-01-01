@@ -10,6 +10,10 @@
 #include "err.hpp"
 #include "macros.hpp"
 
+#if defined ZMQ_USE_LIBSODIUM
+#include "sodium.h"
+#endif
+
 #ifndef ZMQ_HAVE_WINDOWS
 #include <net/if.h>
 #endif
@@ -255,6 +259,26 @@ zmq::options_t::options_t () :
     vmci_buffer_max_size = 0;
     vmci_connect_timeout = -1;
 #endif
+}
+
+//  The compiler must not remove this, although the memory is not used again.
+static void erase (void *data_, size_t size_)
+{
+#if defined ZMQ_USE_LIBSODIUM
+    sodium_memzero (data_, size_);
+#else
+    volatile unsigned char *octet = static_cast<unsigned char *> (data_);
+    while (size_--)
+        *octet++ = 0;
+#endif
+}
+
+zmq::options_t::~options_t ()
+{
+    erase (curve_secret_key, sizeof curve_secret_key);
+    erase (curve2_secret_key, sizeof curve2_secret_key);
+    if (!plain_password.empty ())
+        erase (&plain_password[0], plain_password.size ());
 }
 
 #ifdef ZMQ_HAVE_CURVE2
