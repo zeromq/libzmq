@@ -51,6 +51,12 @@ setting a CURVE2 key fails with 'EINVAL'. If the socket has a CURVE2 key,
 setting a lower limit fails with 'EINVAL'. A socket that receives a lot of
 application metadata, see ZMQ_METADATA, may need a higher limit.
 
+A peer is not authenticated until the handshake is done. A socket thus refuses
+a CURVE2 handshake command that is larger than 65536 bytes, and closes the
+connection. This limits the size of the metadata that a peer can send. It does
+not replace ZMQ_MAXMSGSIZE, which is the only limit on what a peer can make the
+socket receive.
+
 
 == USING BOTH CURVE AND CURVE2
 CURVE and CURVE2 use different keys. The keys that the application sets

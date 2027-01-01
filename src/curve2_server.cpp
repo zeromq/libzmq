@@ -163,7 +163,8 @@ int zmq::curve2_server_t::process_initiate (msg_t *msg_)
     if (size < name_size || memcmp (initiate, "\x08INITIATE", name_size) != 0)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
 
-    if (size < name_size + crypto_secretbox_MACBYTES)
+    if (size < name_size + crypto_secretbox_MACBYTES
+        || size > curve2_max_handshake_command_size)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_INITIATE);
 
     std::vector<uint8_t, secure_allocator_t<uint8_t> > metadata (size);

@@ -39,6 +39,12 @@ const size_t curve2_prologue_size = 2 * curve2_greeting_size;
 //  applies to handshake commands, so it must not be lower than this.
 const size_t curve2_max_hello_size = 3576;
 
+//  The largest INITIATE or READY command that we accept, the other handshake
+//  commands have fixed sizes. The peer is not authenticated when we allocate
+//  memory to open these, and anyone who has the public key of a server can get
+//  as far as INITIATE. This leaves room for a lot of metadata.
+const size_t curve2_max_handshake_command_size = 65536;
+
 const size_t curve2_session_key_size = crypto_secretbox_KEYBYTES;
 
 //  Creates a box using a key and nonce prefix that are used only once, so that

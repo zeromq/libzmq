@@ -1172,6 +1172,30 @@ void test_invalid_hello ()
                     ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
 }
 
+#ifdef ZMQ_BUILD_DRAFT_API
+//  INITIATE and READY are refused if they hold too much metadata, since the
+//  peer is not authenticated when we open them.
+void test_large_handshake_command ()
+{
+    const std::string metadata = "X-Large:" + std::string (65536, 'x');
+    for (int i = 0; i < 2; ++i) {
+        pair_t pair (curve2, curve2);
+        TEST_ASSERT_SUCCESS_ERRNO (
+          zmq_setsockopt (i == 0 ? pair.client : pair.server, ZMQ_METADATA,
+                          metadata.data (), metadata.size ()));
+        pair.bind ();
+        pair.connect ();
+        if (i == 0)
+            expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
+                          ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_INITIATE);
+        else
+            expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
+                          ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_READY);
+        pair.close ();
+    }
+}
+#endif
+
 //  An attacker cannot make a client give up by sending an ERROR command
 void test_forged_error ()
 {
@@ -1274,6 +1298,9 @@ int main ()
         RUN_TEST (test_greeting);
         RUN_TEST (test_unencrypted_peers);
         RUN_TEST (test_invalid_hello);
+#ifdef ZMQ_BUILD_DRAFT_API
+        RUN_TEST (test_large_handshake_command);
+#endif
         RUN_TEST (test_forged_error);
         RUN_TEST (test_websocket);
     }

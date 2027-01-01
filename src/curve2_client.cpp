@@ -181,7 +181,8 @@ int zmq::curve2_client_t::process_ready (const uint8_t *msg_data_,
                                          size_t msg_size_)
 {
     const size_t name_size = 6;
-    if (msg_size_ < name_size + crypto_secretbox_MACBYTES)
+    if (msg_size_ < name_size + crypto_secretbox_MACBYTES
+        || msg_size_ > curve2_max_handshake_command_size)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_READY);
 
     std::vector<uint8_t, secure_allocator_t<uint8_t> > metadata (msg_size_);
