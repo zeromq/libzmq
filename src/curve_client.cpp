@@ -165,8 +165,8 @@ int zmq::curve_client_t::produce_initiate (msg_t *msg_)
     add_basic_properties (&metadata_plaintext[0], metadata_length);
     if (_curve2_fallback)
         add_property (&metadata_plaintext[basic_length],
-                      metadata_length - basic_length,
-                      curve2_supported_property, "", 0);
+                      metadata_length - basic_length, curve2_supported_property,
+                      "", 0);
 
     const size_t msg_size =
       113 + 128 + crypto_box_BOXZEROBYTES + metadata_length;

@@ -259,9 +259,8 @@ int zmq::curve_server_t::produce_welcome (msg_t *msg_)
 
 //  Returns true iff the metadata has a property with this name. The case of
 //  names is not significant.
-static bool has_property (const uint8_t *metadata_,
-                          size_t size_,
-                          const char *name_)
+static bool
+has_property (const uint8_t *metadata_, size_t size_, const char *name_)
 {
     const size_t expected_size = strlen (name_);
     while (size_ > 0) {
