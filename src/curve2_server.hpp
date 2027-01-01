@@ -51,6 +51,7 @@ class curve2_server_t ZMQ_FINAL : public zap_client_common_handshake_t,
     void produce_error (msg_t *msg_) const;
 
     int authenticate ();
+    void handle_zap_status_code ();
 
     //  Emits a handshake failed event, sets errno to EPROTO and returns -1.
     int fail (int event_code_);

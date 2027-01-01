@@ -109,7 +109,7 @@ int zmq::curve2_server_t::zap_msg_available ()
 {
     const int rc = zap_client_common_handshake_t::zap_msg_available ();
     if (rc == 0 && state == error_sent) {
-        //  After a temporary failure we must close the connection without
+        //  After status code 300 or 500 we must close the connection without
         //  sending an ERROR command, so that the client can try again.
         errno = EPROTO;
         return -1;
@@ -220,6 +220,16 @@ int zmq::curve2_server_t::authenticate ()
     //  This supports the Stonehouse pattern (encryption without authentication).
     state = sending_ready;
     return 0;
+}
+
+void zmq::curve2_server_t::handle_zap_status_code ()
+{
+    zap_client_common_handshake_t::handle_zap_status_code ();
+
+    //  An internal error says nothing about the client. Like after a temporary
+    //  error, do not send an ERROR command, so that the client can try again.
+    if (status_code == "500")
+        state = error_sent;
 }
 
 void zmq::curve2_server_t::produce_ready (msg_t *msg_)

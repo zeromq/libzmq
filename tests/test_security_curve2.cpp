@@ -653,6 +653,7 @@ static void zap_handler (void *socket_)
 {
     void *const handler = socket_;
     char data[2048];
+    const char *status = zap_status;
     while (true) {
         std::string request_id;
         std::string mechanism;
@@ -678,11 +679,25 @@ static void zap_handler (void *socket_)
         assert (mechanism == "CURVE2");
         zmq_send (handler, "1.0", 3, ZMQ_SNDMORE);
         zmq_send (handler, request_id.data (), request_id.size (), ZMQ_SNDMORE);
-        zmq_send (handler, zap_status, 3, ZMQ_SNDMORE);
+        zmq_send (handler, status, 3, ZMQ_SNDMORE);
+        if (status[3] != '\0')
+            status += 3;
         zmq_send (handler, "", 0, ZMQ_SNDMORE);
         zmq_send (handler, "user", 4, ZMQ_SNDMORE);
         zmq_send (handler, "", 0, 0);
     }
+}
+
+static void stop_zap_handler (void *handler_, void *thread_)
+{
+    void *control = test_context_socket (ZMQ_REQ);
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_connect (control, "inproc://zeromq.zap.01"));
+    send_string_expect_success (control, "STOP", 0);
+    recv_string_expect_success (control, "", 0);
+    zmq_threadclose (thread_);
+    test_context_socket_close_zero_linger (control);
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_unbind (handler_, "inproc://zeromq.zap.01"));
+    test_context_socket_close_zero_linger (handler_);
 }
 
 static void
@@ -703,8 +718,8 @@ test_zap_status (int client_, const char *status_, int event_, int value_)
         //  This fails if the client was already refused
         zmq_send (pair.client, "x", 1, ZMQ_DONTWAIT);
         expect_event (pair.server_mon, event_, value_);
-        //  300 is the only status code that is not reported to the client
-        if (value_ == 300)
+        //  Only 400 is reported to the client, after 300 and 500 it can retry
+        if (value_ != 400)
             expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_FAILED_NO_DETAIL,
                           EPIPE);
         else
@@ -712,15 +727,7 @@ test_zap_status (int client_, const char *status_, int event_, int value_)
         expect_no_message (pair.server);
     }
     pair.close ();
-
-    void *control = test_context_socket (ZMQ_REQ);
-    TEST_ASSERT_SUCCESS_ERRNO (zmq_connect (control, "inproc://zeromq.zap.01"));
-    send_string_expect_success (control, "STOP", 0);
-    recv_string_expect_success (control, "", 0);
-    zmq_threadclose (thread);
-    test_context_socket_close_zero_linger (control);
-    TEST_ASSERT_SUCCESS_ERRNO (zmq_unbind (handler, "inproc://zeromq.zap.01"));
-    test_context_socket_close_zero_linger (handler);
+    stop_zap_handler (handler, thread);
 
     uint8_t expected[public_key_size];
     zmq_z85_decode (expected, client_keys.public_key2);
@@ -746,6 +753,35 @@ void test_zap ()
         test_zap_status (mechanisms[i], "500", ZMQ_EVENT_HANDSHAKE_FAILED_AUTH,
                          500);
     }
+}
+
+//  A client can connect once the handler works again
+static void test_zap_retry (const char *status_)
+{
+    void *handler = test_context_socket (ZMQ_REP);
+    TEST_ASSERT_SUCCESS_ERRNO (zmq_bind (handler, "inproc://zeromq.zap.01"));
+    zap_status = status_;
+    void *thread = zmq_threadstart (&zap_handler, handler);
+
+    pair_t pair (curve2, curve2);
+    set_string (pair.server, ZMQ_ZAP_DOMAIN, "TEST");
+    pair.bind ();
+    pair.connect ();
+    expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_FAILED_NO_DETAIL, EPIPE);
+    expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_SUCCEEDED, ZMQ_CURVE2);
+    bounce (pair.server, pair.client);
+    pair.close ();
+    stop_zap_handler (handler, thread);
+}
+
+void test_zap_temporary_error ()
+{
+    test_zap_retry ("300200");
+}
+
+void test_zap_internal_error ()
+{
+    test_zap_retry ("500200");
 }
 
 //  An attacker between the client and the server
@@ -1228,6 +1264,8 @@ int main ()
         RUN_TEST (test_pub_sub_all);
         RUN_TEST (test_heartbeat);
         RUN_TEST (test_zap);
+        RUN_TEST (test_zap_temporary_error);
+        RUN_TEST (test_zap_internal_error);
         RUN_TEST (test_proxy_without_attack);
         RUN_TEST (test_downgrade);
         RUN_TEST (test_tampering);
