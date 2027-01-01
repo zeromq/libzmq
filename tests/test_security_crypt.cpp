@@ -38,7 +38,7 @@ const size_t z85_public_key_size = 1521;
 const size_t z85_secret_key_size = 41;
 
 //  Lowest ZMQ_MAXMSGSIZE that CRYPT accepts
-const int min_max_msg_size = 3576;
+const int min_max_msg_size = 4096;
 
 //  How long to wait for something that must not happen
 const int short_timeout = 300;
@@ -86,7 +86,8 @@ static void set_int (void *socket_, int option_, int value_)
 static void configure_server (void *socket_, int mechanisms_)
 {
     set_int (socket_, ZMQ_LINGER, 0);
-    set_int (socket_, ZMQ_CURVE_SERVER, 1);
+    set_int (socket_,
+             mechanisms_ & crypt_key ? ZMQ_CRYPT_SERVER : ZMQ_CURVE_SERVER, 1);
     if (mechanisms_ & curve_key)
         set_string (socket_, ZMQ_CURVE_SECRETKEY, server_keys.secret_key);
     if (mechanisms_ & crypt_key)
@@ -262,6 +263,60 @@ void test_options ()
                      public_key_size);
 }
 
+static void expect_int (void *socket_, int option_, int expected_)
+{
+    int value = -1;
+    size_t size = sizeof value;
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_getsockopt (socket_, option_, &value, &size));
+    TEST_ASSERT_EQUAL_INT (expected_, value);
+}
+
+void test_server_option ()
+{
+    void *socket = test_context_socket (ZMQ_DEALER);
+    expect_int (socket, ZMQ_CRYPT_SERVER, 0);
+    const int invalid = 2;
+    TEST_ASSERT_FAILURE_ERRNO (
+      EINVAL,
+      zmq_setsockopt (socket, ZMQ_CRYPT_SERVER, &invalid, sizeof invalid));
+
+    //  The socket must not fall back to NULL if the key is missing
+    set_int (socket, ZMQ_CRYPT_SERVER, 1);
+    expect_int (socket, ZMQ_CRYPT_SERVER, 1);
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_CRYPT);
+    TEST_ASSERT_FAILURE_ERRNO (EINVAL, zmq_bind (socket, "tcp://127.0.0.1:*"));
+
+    set_int (socket, ZMQ_CRYPT_SERVER, 0);
+    expect_int (socket, ZMQ_CRYPT_SERVER, 0);
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_NULL);
+
+    //  CURVE keys are still used after resetting the option
+    set_int (socket, ZMQ_CRYPT_SERVER, 1);
+    set_string (socket, ZMQ_CURVE_SECRETKEY, server_keys.secret_key);
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_CRYPT);
+    set_int (socket, ZMQ_CRYPT_SERVER, 0);
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_CURVE);
+
+    //  A socket that has the key of a server is a client
+    set_int (socket, ZMQ_CRYPT_SERVER, 1);
+    set_string (socket, ZMQ_CRYPT_SERVERKEY, server_keys.public_key2);
+    expect_int (socket, ZMQ_CRYPT_SERVER, 0);
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_CRYPT);
+    test_context_socket_close (socket);
+
+    //  The message size limit
+    socket = test_context_socket (ZMQ_DEALER);
+    const int64_t limit = min_max_msg_size - 1;
+    const int one = 1;
+    TEST_ASSERT_SUCCESS_ERRNO (
+      zmq_setsockopt (socket, ZMQ_MAXMSGSIZE, &limit, sizeof limit));
+    TEST_ASSERT_FAILURE_ERRNO (
+      EINVAL, zmq_setsockopt (socket, ZMQ_CRYPT_SERVER, &one, sizeof one));
+    expect_int (socket, ZMQ_MECHANISM, ZMQ_NULL);
+    test_context_socket_close (socket);
+}
+
 void test_keypair ()
 {
     char public_key[z85_public_key_size];
@@ -342,7 +397,9 @@ void test_key_validation ()
                 set_string (socket, ZMQ_CURVE_SECRETKEY,
                             client_keys.secret_key);
             }
-            set_int (socket, ZMQ_CURVE_SERVER, c.as_server ? 1 : 0);
+            //  Both options set the role of the socket
+            set_int (socket, i % 2 == 0 ? ZMQ_CRYPT_SERVER : ZMQ_CURVE_SERVER,
+                     c.as_server ? 1 : 0);
 
             char message[64];
             snprintf (message, sizeof message, "variant %d case %d", variant,
@@ -648,6 +705,7 @@ void test_heartbeat ()
 //  ZAP
 
 static const char *zap_status;
+static std::string zap_suite;
 static std::string zap_credential;
 
 static void zap_handler (void *socket_)
@@ -672,10 +730,12 @@ static void zap_handler (void *socket_)
             if (i == 5)
                 mechanism.assign (data, size);
             if (i == 6)
+                zap_suite.assign (data, size);
+            if (i == 7)
                 zap_credential.assign (data, size);
             size_t more_size = sizeof more;
             zmq_getsockopt (handler, ZMQ_RCVMORE, &more, &more_size);
-            assert (more || i == 6);
+            assert (more || i == 7);
         }
         assert (mechanism == "CRYPT");
         zmq_send (handler, "1.0", 3, ZMQ_SNDMORE);
@@ -730,6 +790,7 @@ test_zap_status (int client_, const char *status_, int event_, int value_)
     pair.close ();
     stop_zap_handler (handler, thread);
 
+    TEST_ASSERT_EQUAL_STRING ("XWING-KEY", zap_suite.c_str ());
     uint8_t expected[public_key_size];
     zmq_z85_decode (expected, client_keys.public_key2);
     if (client_ & anonymous)
@@ -888,6 +949,14 @@ static void stop_proxy ()
 const size_t minor_offset = 11;
 const size_t greeting_size = 64;
 
+//  The frames that the peers send during the handshake. A frame has a 2 octet
+//  header, or 9 octets if the command is larger than 255 octets.
+const size_t offer_frame_size = 2 + 26;
+const size_t select_frame_size = 2 + 26;
+const size_t hello_frame_size = 9 + 3574;
+//  This has the Socket-Type and an empty Identity
+const size_t initiate_frame_size = 2 + 60;
+
 //  Waits for the first failed handshake, and reads all events that are already
 //  available. Fails if a handshake succeeds.
 static int count_failures (const pair_t &pair_, int timeout_)
@@ -986,38 +1055,46 @@ void test_downgrade_to_curve ()
 
 void test_tampering ()
 {
-    //  Reserved octet in the greeting; HELLO; and WELCOME or INITIATE. The
-    //  commands are preceded by the greeting, and a 9 octet frame header if
-    //  they are larger than 255 octets.
-    const size_t offsets[] = {greeting_size - 1, greeting_size + 9 + 100,
-                              greeting_size + 9 + 1000};
-    for (int direction = 0; direction < 2; ++direction)
-        for (size_t i = 0; i < sizeof offsets / sizeof offsets[0]; ++i) {
-            proxy_t attack = proxy_t ();
-            attack.modifications[0].to_server = direction == 0;
-            attack.modifications[0].offset = offsets[i];
-            attack.modifications[0].value = -1;
-            attack.count = 1;
-            expect_attack_fails (crypt_key, crypt_key, attack);
-        }
-
-    //  INITIATE, which follows HELLO
-    proxy_t attack = proxy_t ();
-    attack.modifications[0].to_server = true;
-    attack.modifications[0].offset = greeting_size + 9 + 3576 + 2 + 20;
-    attack.modifications[0].value = -1;
-    attack.count = 1;
-    expect_attack_fails (crypt_key, crypt_key, attack);
+    //  Every command of the handshake, and a reserved octet in the greeting
+    const size_t hello = greeting_size + offer_frame_size;
+    const size_t welcome = greeting_size + select_frame_size;
+    const struct
+    {
+        bool to_server;
+        size_t offset;
+    } cases[] = {{true, greeting_size - 1},
+                 {false, greeting_size - 1},
+                 //  The names of the property and of the suite
+                 {true, greeting_size + 2 + 8},
+                 {true, hello - 1},
+                 {false, greeting_size + 2 + 9},
+                 {false, welcome - 1},
+                 //  HELLO and WELCOME
+                 {true, hello + 9 + 100},
+                 {true, hello + 9 + 1300},
+                 {true, hello + hello_frame_size - 1},
+                 {false, welcome + 9 + 100},
+                 {false, welcome + 9 + 2000},
+                 //  INITIATE
+                 {true, hello + hello_frame_size + 2 + 20}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        proxy_t attack = proxy_t ();
+        attack.modifications[0].to_server = cases[i].to_server;
+        attack.modifications[0].offset = cases[i].offset;
+        attack.modifications[0].value = -1;
+        attack.count = 1;
+        expect_attack_fails (crypt_key, crypt_key, attack);
+    }
 }
 
-//  An attacker can remove a MESSAGE command without breaking the encryption.
+//  The server notices if an attacker removes a MESSAGE command.
 void test_removed_message ()
 {
-    //  Everything the client sends before its first message: the greeting,
-    //  HELLO, and INITIATE with the Socket-Type and an empty Identity
-    const size_t handshake_size = greeting_size + 9 + 3576 + 2 + 60;
-    //  Frame header, command name, nonce, flags, one octet of data, and MAC
-    const size_t message_size = 2 + 8 + 8 + 1 + 1 + 16;
+    //  Everything the client sends before its first message
+    const size_t handshake_size =
+      greeting_size + offer_frame_size + hello_frame_size + initiate_frame_size;
+    //  Frame header, command name, MAC, flags, and one octet of data
+    const size_t message_size = 2 + 8 + 16 + 1 + 1;
 
     pair_t pair (crypt_key, crypt_key);
     pair.bind ();
@@ -1031,7 +1108,7 @@ void test_removed_message ()
     send_string_expect_success (pair.client, "3", 0);
     recv_string_expect_success (pair.server, "1", 0);
     expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
-                  ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_SEQUENCE);
+                  ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC);
     expect_no_message (pair.server);
     stop_proxy ();
     pair.close ();
@@ -1157,21 +1234,13 @@ void test_unencrypted_peers ()
     pair.close ();
 }
 
-static void test_raw_hello (const std::string &frame_, int expected_error_)
+static std::string raw_greeting ()
 {
-    pair_t pair (crypt_key, crypt_key);
-    pair.bind ();
     std::string greeting ("\xff\0\0\0\0\0\0\0\x01\x7f\x03\x02"
                           "CRYPT",
                           17);
     greeting.resize (greeting_size);
-    const std::string data = greeting + frame_;
-    const fd_t s = connect_socket (pair.endpoint);
-    send (s, data.data (), data.size (), 0);
-    expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
-                  expected_error_);
-    closesocket (s);
-    pair.close ();
+    return greeting;
 }
 
 static std::string command (const std::string &body_)
@@ -1187,19 +1256,125 @@ static std::string command (const std::string &body_)
     return frame + body_;
 }
 
+static std::string property (const std::string &name_,
+                             const std::string &value_)
+{
+    std::string result (1, static_cast<char> (name_.size ()));
+    result += name_;
+    result += std::string (2, '\0');
+    result += static_cast<char> (value_.size () >> 8);
+    result += static_cast<char> (value_.size () & 0xff);
+    return result + value_;
+}
+
+static std::string offer (const std::string &suites_)
+{
+    return command ("\x05OFFER" + property ("Suites", suites_));
+}
+
+static std::string select_suite (const std::string &suite_)
+{
+    return command ("\x06SELECT" + property ("Suite", suite_));
+}
+
+static void send_raw (fd_t fd_, const std::string &data_)
+{
+    TEST_ASSERT_EQUAL_INT (data_.size (),
+                           send (fd_, data_.data (), data_.size (), 0));
+}
+
+static void expect_raw (fd_t fd_, const std::string &expected_)
+{
+    std::string received (expected_.size (), 0);
+    receive (fd_, &received[0], received.size ());
+    TEST_ASSERT_EQUAL_MEMORY (expected_.data (), received.data (),
+                              expected_.size ());
+}
+
+static void expect_raw_greeting (fd_t fd_)
+{
+    char greeting[greeting_size];
+    receive (fd_, greeting, sizeof greeting);
+}
+
+//  The server must close the connection without sending anything else.
+static void expect_refused (const pair_t &pair_, fd_t fd_, int expected_error_)
+{
+    expect_event (pair_.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
+                  expected_error_);
+    char buffer[1];
+    TEST_ASSERT_TRUE (is_readable (fd_, 5000));
+    TEST_ASSERT_LESS_OR_EQUAL_INT (0, recv (fd_, buffer, sizeof buffer, 0));
+}
+
+//  Sends a command to a server instead of OFFER
+static void test_raw_offer (const std::string &frame_, int expected_error_)
+{
+    pair_t pair (crypt_key, crypt_key);
+    pair.bind ();
+    const fd_t s = connect_socket (pair.endpoint);
+    send_raw (s, raw_greeting ());
+    expect_raw_greeting (s);
+    send_raw (s, frame_);
+    expect_refused (pair, s, expected_error_);
+    closesocket (s);
+    pair.close ();
+}
+
+//  Sends a command to a server instead of HELLO
+static void test_raw_hello (const std::string &frame_, int expected_error_)
+{
+    pair_t pair (crypt_key, crypt_key);
+    pair.bind ();
+    const fd_t s = connect_socket (pair.endpoint);
+    send_raw (s, raw_greeting ());
+    expect_raw_greeting (s);
+    //  The server ignores suites that it does not know
+    send_raw (s, offer ("OTHER,XWING-KEY"));
+    expect_raw (s, select_suite ("XWING-KEY"));
+    send_raw (s, frame_);
+    expect_refused (pair, s, expected_error_);
+    closesocket (s);
+    pair.close ();
+}
+
+void test_invalid_offer ()
+{
+    const int malformed = ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_UNSPECIFIED;
+    const int unexpected = ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND;
+    const int mismatch = ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH;
+    const std::string suites = property ("Suites", "XWING-KEY");
+
+    //  No common suite
+    test_raw_offer (offer ("OTHER,XWING"), mismatch);
+    test_raw_offer (offer (""), mismatch);
+
+    test_raw_offer (command ("\x05OFFER"), malformed);
+    test_raw_offer (command ("\x05OFFER" + suites + suites), malformed);
+    test_raw_offer (command ("\x05OFFER" + suites + "x"), malformed);
+    test_raw_offer (
+      command ("\x05OFFER" + suites + property ("X", std::string (4096, 'x'))),
+      malformed);
+
+    //  HELLO without a negotiation
+    test_raw_offer (command ("\x05HELLO" + std::string (2352, 'x')),
+                    unexpected);
+}
+
 void test_invalid_hello ()
 {
-    const std::string prefix ("\x05HELLO\x02\0", 8);
+    const std::string prefix = "\x05HELLO";
     test_raw_hello (command (prefix),
                     ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_HELLO);
     test_raw_hello (command (prefix + std::string (1000, 'x')),
                     ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_HELLO);
-    test_raw_hello (
-      command (std::string ("\x05HELLO\x01\0", 8) + std::string (2352, 'x')),
-      ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_HELLO);
+    test_raw_hello (command (prefix + std::string (2353, 'x')),
+                    ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_HELLO);
     test_raw_hello (command (prefix + std::string (2352, 'x')),
                     ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC);
     test_raw_hello (command ("\x08INITIATE" + std::string (100, 'x')),
+                    ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
+    test_raw_hello (offer ("XWING-KEY"),
                     ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
 }
 
@@ -1227,8 +1402,8 @@ void test_large_handshake_command ()
 }
 #endif
 
-//  An attacker cannot make a client give up by sending an ERROR command
-void test_forged_error ()
+//  Sends data to a client after its OFFER command
+static void test_raw_server (const std::string &data_, int expected_error_)
 {
     char endpoint[MAX_SOCKET_STRING];
     const fd_t listener = bind_socket_resolve_port ("127.0.0.1", "0", endpoint);
@@ -1236,19 +1411,44 @@ void test_forged_error ()
     pair_t pair (crypt_key, crypt_key);
     pair.connect (endpoint);
     const fd_t s = accept (listener, NULL, NULL);
-    std::string data ("\xff\0\0\0\0\0\0\0\x01\x7f\x03\x02"
-                      "CRYPT",
-                      17);
-    data.resize (greeting_size);
-    data += command ("\x05"
-                     "ERROR\x03"
-                     "400");
-    send (s, data.data (), data.size (), 0);
+    send_raw (s, raw_greeting ());
+    expect_raw_greeting (s);
+    expect_raw (s, offer ("XWING-KEY"));
+    send_raw (s, data_);
     expect_event (pair.client_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
-                  ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
+                  expected_error_);
     closesocket (s);
     closesocket (listener);
     pair.close ();
+}
+
+void test_invalid_select ()
+{
+    const int malformed = ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_UNSPECIFIED;
+    const std::string suite = property ("Suite", "XWING-KEY");
+
+    //  The client did not offer these
+    test_raw_server (select_suite ("OTHER"),
+                     ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
+    test_raw_server (select_suite ("XWING-KEY,OTHER"),
+                     ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
+
+    test_raw_server (command ("\x06SELECT"), malformed);
+    test_raw_server (command ("\x06SELECT" + suite + suite), malformed);
+    test_raw_server (
+      command ("\x06SELECT" + suite + property ("X", std::string (4096, 'x'))),
+      malformed);
+}
+
+//  An attacker cannot make a client give up by sending an ERROR command
+void test_forged_error ()
+{
+    const std::string error = command ("\x05"
+                                       "ERROR\x03"
+                                       "400");
+    test_raw_server (error, ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
+    test_raw_server (select_suite ("XWING-KEY") + error,
+                     ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
 }
 
 //  WebSocket supports only CURVE
@@ -1301,6 +1501,7 @@ int main ()
         generate (&other_keys);
 
         RUN_TEST (test_options);
+        RUN_TEST (test_server_option);
         RUN_TEST (test_keypair);
         RUN_TEST (test_key_validation);
         RUN_TEST (test_crypt);
@@ -1329,7 +1530,9 @@ int main ()
         RUN_TEST (test_fallback_to_3_0);
         RUN_TEST (test_greeting);
         RUN_TEST (test_unencrypted_peers);
+        RUN_TEST (test_invalid_offer);
         RUN_TEST (test_invalid_hello);
+        RUN_TEST (test_invalid_select);
 #ifdef ZMQ_BUILD_DRAFT_API
         RUN_TEST (test_large_handshake_command);
 #endif

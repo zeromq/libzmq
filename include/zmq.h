@@ -350,9 +350,10 @@ ZMQ_EXPORT const char *zmq_msg_gets (const zmq_msg_t *msg_,
 #define ZMQ_GSSAPI_SERVICE_PRINCIPAL_NAMETYPE 91
 #define ZMQ_BINDTODEVICE 92
 /*  Options 93 to 124 are DRAFT, see below                                    */
-#define ZMQ_CRYPT_PUBLICKEY 125
-#define ZMQ_CRYPT_SECRETKEY 126
-#define ZMQ_CRYPT_SERVERKEY 127
+#define ZMQ_CRYPT_SERVER 125
+#define ZMQ_CRYPT_PUBLICKEY 126
+#define ZMQ_CRYPT_SECRETKEY 127
+#define ZMQ_CRYPT_SERVERKEY 128
 
 /*  Message options                                                           */
 #define ZMQ_MORE 1

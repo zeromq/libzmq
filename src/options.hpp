@@ -210,6 +210,9 @@ struct options_t
     bool curve_secret_key_set;
     bool curve_server_key_set;
 
+    //  Whether the application has set ZMQ_CRYPT_SERVER
+    bool crypt_server;
+
     //  Security credentials for CRYPT mechanism. The public keys are empty
     //  if the application has not set them.
     std::vector<uint8_t> crypt_public_key;

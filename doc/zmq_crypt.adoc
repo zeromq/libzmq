@@ -23,10 +23,9 @@ available.
 A socket using CRYPT can be either client or server, at any moment, but
 not both. The role is independent of bind/connect direction.
 
-To become a CRYPT server, the application sets the ZMQ_CURVE_SERVER option on
-the socket, which is the same option that CURVE uses, and then sets the
-ZMQ_CRYPT_SECRETKEY option to provide the socket with its long-term secret
-key.
+To become a CRYPT server, the application sets the ZMQ_CRYPT_SERVER option on
+the socket, and then sets the ZMQ_CRYPT_SECRETKEY option to provide the socket
+with its long-term secret key.
 
 To become a CRYPT client, the application sets the ZMQ_CRYPT_SERVERKEY option
 with the long-term public key of the server.
@@ -43,12 +42,18 @@ the role needs is missing, if there is a public key without its secret key, or
 if the public key and secret key do not match.
 
 
+== SUITES
+A suite defines the algorithms that protect a connection, and how the peers
+authenticate each other. The client offers the suites that it supports, and the
+server chooses one of these. This version of libzmq supports one suite,
+"XWING-KEY", so there is no option to configure this.
+
 
 == MESSAGE SIZE LIMIT
-The ZMQ_MAXMSGSIZE option also applies to handshake commands, and the largest
-CRYPT command with a fixed size is 3576 bytes. If the limit is lower than this,
-setting a CRYPT key fails with 'EINVAL'. If the socket has a CRYPT key,
-setting a lower limit fails with 'EINVAL'. A socket that receives a lot of
+The ZMQ_MAXMSGSIZE option also applies to handshake commands, and CRYPT needs a
+limit of at least 4096 bytes. If the limit is lower than this, setting a CRYPT
+option fails with 'EINVAL'. If a CRYPT option is set, setting a lower limit
+fails with 'EINVAL'. A socket that receives a lot of
 application metadata, see ZMQ_METADATA, may need a higher limit.
 
 
@@ -62,6 +67,9 @@ decide which mechanisms a socket can use:
 
 * With both, the socket uses CRYPT with peers that announce ZMTP 3.2 or newer,
   and CURVE with older peers. A client must set all three CURVE keys for this.
+
+A socket has the same role for both mechanisms, so it is enough to set one of
+the ZMQ_CRYPT_SERVER and ZMQ_CURVE_SERVER options.
 
 To migrate, upgrade one side first, for example the servers:
 
@@ -91,10 +99,11 @@ _zmq_connect()_ fail with 'ENOCOMPATPROTO' if there are only CRYPT keys.
 
 
 == AUTHENTICATION
-The server sends the ZAP handler a request with the mechanism "CRYPT" and one
-credential, which is the 1216 octet binary public key of the client. This is
-empty if the client is anonymous. A ZAP handler must not accept an empty
-credential unless it wants to accept anonymous clients.
+The server sends the ZAP handler a request with the mechanism "CRYPT" and two
+credentials. The first is the name of the suite, which is "XWING-KEY". The
+second is the 1216 octet binary public key of the client, and is empty if the
+client is anonymous. A ZAP handler must refuse suites that it does not know, and
+must not accept an empty key unless it wants to accept anonymous clients.
 
 A ZAP handler that was written for CURVE does not know the mechanism "CRYPT".
 It must refuse the request, and not treat it as it would treat NULL or CURVE.
@@ -114,7 +123,7 @@ the command _curve_keygen --crypt_.
 .A server, and an anonymous client
 ----
 int as_server = 1;
-zmq_setsockopt (server, ZMQ_CURVE_SERVER, &as_server, sizeof as_server);
+zmq_setsockopt (server, ZMQ_CRYPT_SERVER, &as_server, sizeof as_server);
 zmq_setsockopt (server, ZMQ_CRYPT_SECRETKEY, server_secret, 41);
 int rc = zmq_bind (server, "tcp://*:5555");
 assert (rc == 0);

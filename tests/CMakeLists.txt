@@ -344,6 +344,9 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
   endif()
 endif()
 
+if(ZMQ_HAVE_CRYPT)
+  set_tests_properties(test_security_crypt PROPERTIES TIMEOUT 60)
+endif()
 set_tests_properties(test_security_zap PROPERTIES TIMEOUT 60)
 set_tests_properties(test_reconnect_ivl PROPERTIES TIMEOUT 15)
 

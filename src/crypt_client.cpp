@@ -14,36 +14,19 @@
 
 #include <vector>
 
-static const char initiate_name[] = "\x08INITIATE";
-static const size_t initiate_name_size = sizeof initiate_name - 1;
-
-template <size_t N>
-static bool
-is_command (const uint8_t *msg_data_, size_t msg_size_, const char (&name_)[N])
-{
-    return msg_size_ >= N - 1 && memcmp (msg_data_, name_, N - 1) == 0;
-}
-
 zmq::crypt_client_t::crypt_client_t (
   session_base_t *session_,
   const options_t &options_,
   const uint8_t (&prologue_)[crypt_prologue_size]) :
     mechanism_base_t (session_, options_),
-    curve_mechanism_base_t (
-      session_, options_, "CurveZMQMESSAGEC", "CurveZMQMESSAGES", false),
-    _state (send_hello),
+    _state (send_offer),
     _handshake (
-      prologue_,
-      sizeof prologue_,
       &options_.crypt_server_key[0],
       options_.crypt_secret_key_set ? &options_.crypt_own_public_key[0] : NULL,
       options_.crypt_secret_key_set ? options_.crypt_secret_key : NULL)
 {
-}
-
-zmq::crypt_client_t::~crypt_client_t ()
-{
-    sodium_memzero (get_writable_precom_buffer (), crypt_session_key_size);
+    memcpy (_prologue, prologue_, sizeof _prologue);
+    memset (_hash, 0, sizeof _hash);
 }
 
 int zmq::crypt_client_t::fail (int event_code_)
@@ -59,6 +42,10 @@ int zmq::crypt_client_t::next_handshake_command (msg_t *msg_)
     int rc = 0;
 
     switch (_state) {
+        case send_offer:
+            produce_offer (msg_);
+            _state = expect_select;
+            break;
         case send_hello:
             rc = produce_hello (msg_);
             if (rc == 0)
@@ -81,16 +68,17 @@ int zmq::crypt_client_t::process_handshake_command (msg_t *msg_)
     const size_t msg_size = msg_->size ();
 
     int rc = 0;
-    if (_state == expect_welcome
-        && is_command (msg_data, msg_size, "\x07WELCOME"))
+    if (_state == expect_select
+        && crypt_is_command (msg_data, msg_size, "SELECT"))
+        rc = process_select (msg_data, msg_size);
+    else if (_state == expect_welcome
+             && crypt_is_command (msg_data, msg_size, "WELCOME"))
         rc = process_welcome (msg_data, msg_size);
     else if (_state == expect_ready
-             && is_command (msg_data, msg_size, "\x05READY"))
+             && crypt_is_command (msg_data, msg_size, "READY"))
         rc = process_ready (msg_data, msg_size);
     else if (_state == expect_ready
-             && is_command (msg_data, msg_size,
-                            "\x05"
-                            "ERROR"))
+             && crypt_is_command (msg_data, msg_size, "ERROR"))
         rc = process_error (msg_data, msg_size);
     else
         rc = fail (ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND);
@@ -108,16 +96,17 @@ int zmq::crypt_client_t::process_handshake_command (msg_t *msg_)
 int zmq::crypt_client_t::encode (msg_t *msg_)
 {
     zmq_assert (_state == connected);
-    return curve_mechanism_base_t::encode (msg_);
+    _session.encode (msg_);
+    return 0;
 }
 
 int zmq::crypt_client_t::decode (msg_t *msg_)
 {
     zmq_assert (_state == connected);
-    if (!_received.is_next (static_cast<uint8_t *> (msg_->data ()),
-                            msg_->size ()))
-        return fail (ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_SEQUENCE);
-    return curve_mechanism_base_t::decode (msg_);
+    int error_event_code;
+    if (_session.decode (msg_, &error_event_code) != 0)
+        return fail (error_event_code);
+    return 0;
 }
 
 zmq::mechanism_t::status_t zmq::crypt_client_t::status () const
@@ -130,13 +119,39 @@ zmq::mechanism_t::status_t zmq::crypt_client_t::status () const
     return mechanism_t::handshaking;
 }
 
+void zmq::crypt_client_t::produce_offer (msg_t *msg_)
+{
+    _offer = crypt_make_offer ();
+    const int rc = msg_->init_size (_offer.size ());
+    errno_assert (rc == 0);
+    memcpy (msg_->data (), &_offer[0], _offer.size ());
+}
+
+int zmq::crypt_client_t::process_select (const uint8_t *msg_data_,
+                                         size_t msg_size_)
+{
+    switch (crypt_check_select (msg_data_, msg_size_)) {
+        case crypt_negotiation_malformed:
+            return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_UNSPECIFIED);
+        case crypt_negotiation_no_suite:
+            return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
+        case crypt_negotiation_ok:
+            break;
+    }
+    crypt_transcript_hash (_hash, _prologue, sizeof _prologue, &_offer[0],
+                           _offer.size (), msg_data_, msg_size_);
+    _state = send_hello;
+    return 0;
+}
+
 int zmq::crypt_client_t::produce_hello (msg_t *msg_)
 {
     int rc = msg_->init_size (_handshake.hello_size ());
     errno_assert (rc == 0);
 
     //  This cannot fail since the server key was validated by the socket.
-    rc = _handshake.produce_hello (static_cast<uint8_t *> (msg_->data ()));
+    rc =
+      _handshake.produce_hello (_hash, static_cast<uint8_t *> (msg_->data ()));
     zmq_assert (rc == 0);
     return 0;
 }
@@ -147,10 +162,10 @@ int zmq::crypt_client_t::process_welcome (const uint8_t *msg_data_,
     if (msg_size_ != _handshake.welcome_size ())
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_WELCOME);
 
-    if (_handshake.process_welcome (msg_data_, msg_size_,
-                                    get_writable_precom_buffer ())
-        != 0)
+    crypt_session_keys_t keys;
+    if (_handshake.process_welcome (msg_data_, msg_size_, &keys) != 0)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC);
+    _session.set_keys (keys.client, keys.server);
 
     _state = send_initiate;
     return 0;
@@ -163,17 +178,7 @@ void zmq::crypt_client_t::produce_initiate (msg_t *msg_)
       metadata_length);
     add_basic_properties (&metadata[0], metadata_length);
 
-    const int rc = msg_->init_size (initiate_name_size + metadata_length
-                                    + crypto_secretbox_MACBYTES);
-    errno_assert (rc == 0);
-
-    uint8_t *const initiate = static_cast<uint8_t *> (msg_->data ());
-    memcpy (initiate, initiate_name, initiate_name_size);
-    crypt_box (initiate + initiate_name_size, &metadata[0], metadata_length,
-               "CurveZMQINITIATE", get_precom_buffer ());
-
-    //  INITIATE uses short nonce 1, so the first MESSAGE uses 2.
-    get_and_inc_nonce ();
+    _session.produce (msg_, "INITIATE", &metadata[0], metadata_length);
 }
 
 int zmq::crypt_client_t::process_ready (const uint8_t *msg_data_,
@@ -185,15 +190,13 @@ int zmq::crypt_client_t::process_ready (const uint8_t *msg_data_,
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_READY);
 
     std::vector<uint8_t, secure_allocator_t<uint8_t> > metadata (msg_size_);
-    if (crypt_box_open (&metadata[0], msg_data_ + name_size,
-                        msg_size_ - name_size, "CurveZMQREADY---",
-                        get_precom_buffer ())
-        != 0)
+    if (_session.open (&metadata[0], msg_data_, msg_size_, "READY") != 0)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC);
 
-    if (parse_metadata (&metadata[0],
-                        msg_size_ - name_size - crypto_secretbox_MACBYTES)
-        != 0)
+    const size_t metadata_size =
+      msg_size_ - name_size - crypto_secretbox_MACBYTES;
+    if (!crypt_metadata_t ().parse (&metadata[0], metadata_size)
+        || parse_metadata (&metadata[0], metadata_size) != 0)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_METADATA);
 
     _state = connected;
@@ -211,9 +214,7 @@ int zmq::crypt_client_t::process_error (const uint8_t *msg_data_,
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_ERROR);
 
     uint8_t reason[max_reason_size];
-    if (crypt_box_open (reason, msg_data_ + name_size, msg_size_ - name_size,
-                        "CurveZMQERROR---", get_precom_buffer ())
-        != 0)
+    if (_session.open (reason, msg_data_, msg_size_, "ERROR") != 0)
         return fail (ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC);
 
     const size_t reason_size =

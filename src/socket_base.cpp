@@ -561,7 +561,7 @@ int zmq::socket_base_t::bind (const char *endpoint_uri_)
         return -1;
 
 #if defined ZMQ_HAVE_CRYPT && defined ZMQ_HAVE_WS
-    //  CRYPT is not defined for WebSocket yet, so we can only use CURVE there.
+    //  We do not support CRYPT for WebSocket yet, so we can only use CURVE there.
     if (options.mechanism == ZMQ_CRYPT && !options.supports_curve ()
         && (protocol == protocol_name::ws
 #ifdef ZMQ_HAVE_WSS
@@ -841,7 +841,7 @@ int zmq::socket_base_t::connect_internal (const char *endpoint_uri_)
         return -1;
 
 #if defined ZMQ_HAVE_CRYPT && defined ZMQ_HAVE_WS
-    //  CRYPT is not defined for WebSocket yet, so we can only use CURVE there.
+    //  We do not support CRYPT for WebSocket yet, so we can only use CURVE there.
     if (options.mechanism == ZMQ_CRYPT && !options.supports_curve ()
         && (protocol == protocol_name::ws
 #ifdef ZMQ_HAVE_WSS

@@ -77,7 +77,7 @@ zmq::ws_engine_t::ws_engine_t (fd_t fd_,
     _header_connection_upgrade (false),
     _heartbeat_timeout (0)
 {
-    //  CRYPT is not defined for WebSocket yet
+    //  We do not support CRYPT for WebSocket yet
     if (_options.supports_curve ())
         _mechanism_type = ZMQ_CURVE;
 

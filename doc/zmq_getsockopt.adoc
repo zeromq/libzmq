@@ -164,6 +164,18 @@ Default value:: NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
 
+ZMQ_CRYPT_SERVER: Retrieve current CRYPT server role
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Returns whether the socket acts as server for CRYPT, see
+xref:zmq_crypt.adoc[zmq_crypt].
+
+[horizontal]
+Option value type:: int
+Option value unit:: 0, 1
+Default value:: 0
+Applicable socket types:: all, when using TCP or IPC transports
+
+
 ZMQ_CRYPT_SERVERKEY: Retrieve current CRYPT server key
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Retrieves the CRYPT server key that was set for the socket. You can provide either

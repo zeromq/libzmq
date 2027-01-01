@@ -41,8 +41,9 @@
 <h2>Using the keys</h2>
 <p>Keys are in Z85 format. Set them with <code>zmq_setsockopt</code>, including the terminating null:</p>
 <ul>
-<li>Server: <code>ZMQ_CURVE_SERVER</code>, and <code>ZMQ_CRYPT_SECRETKEY</code> or <code>ZMQ_CURVE_SECRETKEY</code>.</li>
+<li>CRYPT server: <code>ZMQ_CRYPT_SERVER</code> and <code>ZMQ_CRYPT_SECRETKEY</code>.</li>
 <li>CRYPT client: <code>ZMQ_CRYPT_SERVERKEY</code>. Also <code>ZMQ_CRYPT_SECRETKEY</code>, if the client has its own key.</li>
+<li>CURVE server: <code>ZMQ_CURVE_SERVER</code> and <code>ZMQ_CURVE_SECRETKEY</code>.</li>
 <li>CURVE client: <code>ZMQ_CURVE_SERVERKEY</code>, <code>ZMQ_CURVE_PUBLICKEY</code> and <code>ZMQ_CURVE_SECRETKEY</code>.</li>
 </ul>
 </main>
