@@ -375,12 +375,15 @@ bool zmq::zmtp_engine_t::handshake_v3_x (const bool downgrade_sub_)
              && memcmp (_greeting_recv + 12,
                         "CURVE\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 20)
                   == 0) {
+        //  The socket has CURVE2 keys, but the peer announced an older version
+        const bool curve2_fallback = _options.mechanism == ZMQ_CURVE2;
         if (_options.as_server)
-            _mechanism = new (std::nothrow) curve_server_t (
-              session (), _peer_address, _options, downgrade_sub_);
-        else
             _mechanism = new (std::nothrow)
-              curve_client_t (session (), _options, downgrade_sub_);
+              curve_server_t (session (), _peer_address, _options,
+                              downgrade_sub_, curve2_fallback);
+        else
+            _mechanism = new (std::nothrow) curve_client_t (
+              session (), _options, downgrade_sub_, curve2_fallback);
         alloc_assert (_mechanism);
     }
 #endif

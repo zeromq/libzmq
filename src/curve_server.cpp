@@ -12,10 +12,13 @@
 #include "wire.hpp"
 #include "secure_allocator.hpp"
 
+#include <ctype.h>
+
 zmq::curve_server_t::curve_server_t (session_base_t *session_,
                                      const std::string &peer_address_,
                                      const options_t &options_,
-                                     const bool downgrade_sub_) :
+                                     const bool downgrade_sub_,
+                                     const bool curve2_fallback_) :
     mechanism_base_t (session_, options_),
     zap_client_common_handshake_t (
       session_, peer_address_, options_, sending_ready),
@@ -23,7 +26,8 @@ zmq::curve_server_t::curve_server_t (session_base_t *session_,
                             options_,
                             "CurveZMQMESSAGES",
                             "CurveZMQMESSAGEC",
-                            downgrade_sub_)
+                            downgrade_sub_),
+    _curve2_fallback (curve2_fallback_)
 {
     int rc;
     //  Fetch our secret key from socket options
@@ -253,6 +257,35 @@ int zmq::curve_server_t::produce_welcome (msg_t *msg_)
     return 0;
 }
 
+//  Returns true iff the metadata has a property with this name. The case of
+//  names is not significant.
+static bool has_property (const uint8_t *metadata_,
+                          size_t size_,
+                          const char *name_)
+{
+    const size_t expected_size = strlen (name_);
+    while (size_ > 0) {
+        const size_t name_size = metadata_[0];
+        if (size_ < 1 + name_size + 4)
+            break;
+        const uint8_t *const name = metadata_ + 1;
+        const size_t value_size = zmq::get_uint32 (name + name_size);
+        if (size_ - 1 - name_size - 4 < value_size)
+            break;
+
+        bool equal = name_size == expected_size;
+        for (size_t i = 0; equal && i < name_size; ++i)
+            equal = tolower (name[i])
+                    == tolower (static_cast<unsigned char> (name_[i]));
+        if (equal)
+            return true;
+
+        metadata_ += 1 + name_size + 4 + value_size;
+        size_ -= 1 + name_size + 4 + value_size;
+    }
+    return false;
+}
+
 int zmq::curve_server_t::process_initiate (msg_t *msg_)
 {
     int rc = check_basic_command_structure (msg_);
@@ -382,6 +415,19 @@ int zmq::curve_server_t::process_initiate (msg_t *msg_)
     rc = crypto_box_beforenm (get_writable_precom_buffer (), _cn_client,
                               _cn_secret);
     zmq_assert (rc == 0);
+
+    //  Both peers have CURVE2 keys, so they only use CURVE if an attacker
+    //  modified the version numbers in the greetings. No messages were sent
+    //  yet, and the client tries again when we close the connection.
+    if (_curve2_fallback
+        && has_property (&initiate_plaintext[crypto_box_ZEROBYTES + 128],
+                         clen - crypto_box_ZEROBYTES - 128,
+                         curve2_supported_property)) {
+        session->get_socket ()->event_handshake_failed_protocol (
+          session->get_endpoint (), ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
+        errno = EPROTO;
+        return -1;
+    }
 
     //  Given this is a backward-incompatible change, it's behind a socket
     //  option disabled by default.

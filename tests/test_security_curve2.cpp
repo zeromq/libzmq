@@ -957,6 +957,32 @@ void test_downgrade ()
     }
 }
 
+//  If both peers have CURVE keys the attacker can make them use CURVE, but the
+//  server detects this before a message is sent.
+void test_downgrade_to_curve ()
+{
+    for (int minor = 0; minor < 2; ++minor) {
+        pair_t pair (curve | curve2, curve | curve2);
+        set_int (pair.client, ZMQ_RECONNECT_IVL, 100);
+        pair.bind ();
+        proxy = proxy_t ();
+        proxy.modifications[0].to_server = true;
+        proxy.modifications[0].offset = minor_offset;
+        proxy.modifications[0].value = minor;
+        proxy.modifications[1].to_server = false;
+        proxy.modifications[1].offset = minor_offset;
+        proxy.modifications[1].value = minor;
+        proxy.count = 2;
+        start_proxy (&pair);
+        zmq_send (pair.client, "secret", 6, ZMQ_DONTWAIT);
+        expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
+                      ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH);
+        expect_no_message (pair.server);
+        stop_proxy ();
+        pair.close ();
+    }
+}
+
 void test_tampering ()
 {
     //  Reserved octet in the greeting; HELLO; and WELCOME or INITIATE. The
@@ -1292,6 +1318,7 @@ int main ()
         RUN_TEST (test_zap_internal_error);
         RUN_TEST (test_proxy_without_attack);
         RUN_TEST (test_downgrade);
+        RUN_TEST (test_downgrade_to_curve);
         RUN_TEST (test_tampering);
         RUN_TEST (test_removed_message);
         RUN_TEST (test_fallback_to_3_0);

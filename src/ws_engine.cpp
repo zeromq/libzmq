@@ -222,11 +222,11 @@ bool zmq::ws_engine_t::select_protocol (const char *protocol_)
     else if (_mechanism_type == ZMQ_CURVE
              && strcmp ("ZWS2.0/CURVE", protocol_) == 0) {
         if (_options.as_server)
-            _mechanism = new (std::nothrow)
-              curve_server_t (session (), _peer_address, _options, false);
+            _mechanism = new (std::nothrow) curve_server_t (
+              session (), _peer_address, _options, false, false);
         else
-            _mechanism =
-              new (std::nothrow) curve_client_t (session (), _options, false);
+            _mechanism = new (std::nothrow)
+              curve_client_t (session (), _options, false, false);
         alloc_assert (_mechanism);
         return true;
     }

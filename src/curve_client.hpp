@@ -19,7 +19,8 @@ class curve_client_t ZMQ_FINAL : public curve_mechanism_base_t
   public:
     curve_client_t (session_base_t *session_,
                     const options_t &options_,
-                    const bool downgrade_sub_);
+                    const bool downgrade_sub_,
+                    const bool curve2_fallback_);
     ~curve_client_t () ZMQ_FINAL;
 
     // mechanism implementation
@@ -45,6 +46,9 @@ class curve_client_t ZMQ_FINAL : public curve_mechanism_base_t
 
     //  CURVE protocol tools
     curve_client_tools_t _tools;
+
+    //  True if the socket has CURVE2 keys, and uses CURVE for this peer
+    const bool _curve2_fallback;
 
     int produce_hello (msg_t *msg_);
     int process_welcome (const uint8_t *msg_data_, size_t msg_size_);

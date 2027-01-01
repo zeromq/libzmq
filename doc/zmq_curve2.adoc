@@ -74,8 +74,10 @@ To migrate, upgrade one side first, for example the servers:
 This way there are never two peers that both have CURVE and CURVE2 keys.
 
 A socket that has CURVE keys is not protected from an attacker with a quantum
-computer. An attacker can also make two such sockets use CURVE today, record the
-messages, and decrypt them later. Only removing the CURVE keys prevents this.
+computer. An attacker can try to make two sockets that have both keys use CURVE,
+to record the messages and decrypt them later. The server detects this and
+closes the connection, unless the attacker can already break CURVE. Only
+removing the CURVE keys protects against such an attacker.
 
 The value of the ZMQ_EVENT_HANDSHAKE_SUCCEEDED event is the mechanism that a
 connection uses, see xref:zmq_socket_monitor.adoc[zmq_socket_monitor]. This shows
