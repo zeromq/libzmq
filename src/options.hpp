@@ -29,15 +29,34 @@
 //  Key encoded using Z85 is 40 bytes
 #define CURVE_KEYSIZE_Z85 40
 
+//  CRYPT key sizes
+#define CRYPT_PUBLICKEYSIZE 1216
+#define CRYPT_SECRETKEYSIZE 32
+
 namespace zmq
 {
 struct options_t
 {
     options_t ();
 
+    //  Erases the secret keys and the password. Each socket, session and
+    //  engine has its own copy of the options.
+    ~options_t ();
+
     int set_curve_key (uint8_t *destination_,
+                       bool *is_set_,
                        const void *optval_,
                        size_t optvallen_);
+
+    //  Checks that the CRYPT keys are complete and match each other, and
+    //  prepares them for use. Returns -1 and sets errno to EINVAL if not.
+    //  Does nothing if the socket does not use CRYPT.
+    int check_crypt_keys ();
+
+    //  Returns true iff the socket can use the CURVE mechanism. This is also
+    //  the case if it uses CRYPT and the application has set all the CURVE
+    //  keys, in which case CURVE is used to talk to older peers.
+    bool supports_curve () const;
 
     int setsockopt (int option_, const void *optval_, size_t optvallen_);
     int getsockopt (int option_, void *optval_, size_t *optvallen_) const;
@@ -185,6 +204,24 @@ struct options_t
     uint8_t curve_public_key[CURVE_KEYSIZE];
     uint8_t curve_secret_key[CURVE_KEYSIZE];
     uint8_t curve_server_key[CURVE_KEYSIZE];
+
+    //  Whether the application has set the keys above
+    bool curve_public_key_set;
+    bool curve_secret_key_set;
+    bool curve_server_key_set;
+
+    //  Whether the application has set ZMQ_CRYPT_SERVER
+    bool crypt_server;
+
+    //  Security credentials for CRYPT mechanism. The public keys are empty
+    //  if the application has not set them.
+    std::vector<uint8_t> crypt_public_key;
+    std::vector<uint8_t> crypt_server_key;
+    uint8_t crypt_secret_key[CRYPT_SECRETKEYSIZE];
+    bool crypt_secret_key_set;
+
+    //  Public key calculated from crypt_secret_key by check_crypt_keys
+    std::vector<uint8_t> crypt_own_public_key;
 
     //  Principals for GSSAPI mechanism
     std::string gss_principal;

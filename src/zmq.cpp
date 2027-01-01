@@ -62,6 +62,7 @@ struct iovec
 #include "clock.hpp"
 #include "ctx.hpp"
 #include "err.hpp"
+#include "crypt_tools.hpp"
 #include "msg.hpp"
 #include "fd.hpp"
 #include "metadata.hpp"
@@ -1788,6 +1789,10 @@ int zmq_has (const char *capability_)
 #endif
 #if defined(ZMQ_HAVE_CURVE)
     if (strcmp (capability_, "curve") == 0)
+        return true;
+#endif
+#if defined(ZMQ_HAVE_CRYPT)
+    if (strcmp (capability_, "crypt") == 0)
         return true;
 #endif
 #if defined(HAVE_LIBGSSAPI_KRB5)

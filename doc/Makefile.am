@@ -17,6 +17,7 @@ MAN3 = \
     zmq_sendmsg.3 zmq_recvmsg.3 \
     zmq_proxy.3 zmq_proxy_steerable.3 \
     zmq_z85_encode.3 zmq_z85_decode.3 zmq_curve_keypair.3 zmq_curve_public.3 \
+    zmq_crypt_xwing_keypair.3 zmq_crypt_xwing_public.3 \
     zmq_has.3 \
     zmq_timers.3 zmq_poller.3 \
     zmq_atomic_counter_new.3 zmq_atomic_counter_set.3 \
@@ -25,7 +26,7 @@ MAN3 = \
 
 MAN7 = \
     zmq.7 zmq_tcp.7 zmq_pgm.7 zmq_inproc.7 zmq_ipc.7 \
-    zmq_null.7 zmq_plain.7 zmq_curve.7 zmq_tipc.7 zmq_vmci.7 zmq_udp.7 \
+    zmq_null.7 zmq_plain.7 zmq_curve.7 zmq_crypt.7 zmq_tipc.7 zmq_vmci.7 zmq_udp.7 \
     zmq_gssapi.7 zmq_vsock.7
 
 # ASCIIDOC_DOC_WITHOUT_INDEX contains all the Asciidoc files checked into the git repo, except for index.adoc

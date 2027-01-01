@@ -77,6 +77,10 @@ zmq::ws_engine_t::ws_engine_t (fd_t fd_,
     _header_connection_upgrade (false),
     _heartbeat_timeout (0)
 {
+    //  We do not support CRYPT for WebSocket yet
+    if (_options.supports_curve ())
+        _mechanism_type = ZMQ_CURVE;
+
     memset (_websocket_key, 0, MAX_HEADER_VALUE_LENGTH + 1);
     memset (_websocket_accept, 0, MAX_HEADER_VALUE_LENGTH + 1);
     memset (_websocket_protocol, 0, 256);
@@ -106,7 +110,7 @@ void zmq::ws_engine_t::start_ws_handshake ()
         else if (_options.mechanism == ZMQ_PLAIN)
             protocol = "ZWS2.0/PLAIN";
 #ifdef ZMQ_HAVE_CURVE
-        else if (_options.mechanism == ZMQ_CURVE)
+        else if (_mechanism_type == ZMQ_CURVE)
             protocol = "ZWS2.0/CURVE";
 #endif
         else {
@@ -215,14 +219,14 @@ bool zmq::ws_engine_t::select_protocol (const char *protocol_)
         return true;
     }
 #ifdef ZMQ_HAVE_CURVE
-    else if (_options.mechanism == ZMQ_CURVE
+    else if (_mechanism_type == ZMQ_CURVE
              && strcmp ("ZWS2.0/CURVE", protocol_) == 0) {
         if (_options.as_server)
-            _mechanism = new (std::nothrow)
-              curve_server_t (session (), _peer_address, _options, false);
+            _mechanism = new (std::nothrow) curve_server_t (
+              session (), _peer_address, _options, false, false);
         else
-            _mechanism =
-              new (std::nothrow) curve_client_t (session (), _options, false);
+            _mechanism = new (std::nothrow)
+              curve_client_t (session (), _options, false, false);
         alloc_assert (_mechanism);
         return true;
     }

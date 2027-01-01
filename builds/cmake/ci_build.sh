@@ -33,6 +33,11 @@ CMAKE_OPTS+=("-DCMAKE_INCLUDE_PATH:PATH=${BUILD_PREFIX}/include")
 CMAKE_OPTS+=("-DENABLE_CAPSH=ON")
 CMAKE_OPTS+=("-DBUILD_TESTS=ON")
 
+# The default version of clang-format depends on the CI image
+if [ "$DO_CLANG_FORMAT_CHECK" = "1" -a -z "$CLANG_FORMAT" ] ; then
+    CLANG_FORMAT=clang-format-18
+fi
+
 if [ "$CLANG_FORMAT" != "" ] ; then
     CMAKE_OPTS+=("-DCLANG_FORMAT=${CLANG_FORMAT}")
 fi
@@ -90,7 +95,7 @@ mkdir build_cmake
 cd build_cmake
 if [ "$DO_CLANG_FORMAT_CHECK" = "1" ] ; then
     if ! ( PKG_CONFIG_PATH=${BUILD_PREFIX}/lib/pkgconfig cmake "${CMAKE_OPTS[@]}" .. && make clang-format-check) ; then
-        echo "clang-format version is: $(clang-format --version)"
+        echo "clang-format version is: $(${CLANG_FORMAT} --version)"
         make clang-format-diff
         exit 1
     fi

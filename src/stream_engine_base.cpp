@@ -85,6 +85,7 @@ zmq::stream_engine_base_t::stream_engine_base_t (
     _outsize (0),
     _encoder (NULL),
     _mechanism (NULL),
+    _mechanism_type (options_.mechanism),
     _next_msg (NULL),
     _process_msg (NULL),
     _metadata (NULL),
@@ -578,7 +579,7 @@ void zmq::stream_engine_base_t::mechanism_ready ()
         _has_handshake_timer = false;
     }
 
-    _socket->event_handshake_succeeded (_endpoint_uri_pair, 0);
+    _socket->event_handshake_succeeded (_endpoint_uri_pair, _mechanism_type);
 }
 
 int zmq::stream_engine_base_t::write_credential (msg_t *msg_)

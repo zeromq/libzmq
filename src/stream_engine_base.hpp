@@ -113,6 +113,10 @@ class stream_engine_base_t : public io_object_t, public i_engine
 
     mechanism_t *_mechanism;
 
+    //  The mechanism used by this connection, which is not always the one in
+    //  the options.
+    int _mechanism_type;
+
     int (stream_engine_base_t::*_next_msg) (msg_t *msg_);
     int (stream_engine_base_t::*_process_msg) (msg_t *msg_);
 

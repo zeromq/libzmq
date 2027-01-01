@@ -33,6 +33,10 @@ function set_config_opts() {
         fi
     fi
 
+    if [ -n "$CRYPT" ] && [ "$CRYPT" = "enabled" ]; then
+        CONFIG_OPTS+=("--enable-crypt=yes")
+    fi
+
     if [ -n "$GSSAPI" ] && [ "$GSSAPI" = "enabled" ]; then
         CONFIG_OPTS+=("--with-libgssapi_krb5=yes")
     fi

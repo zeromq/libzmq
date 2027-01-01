@@ -214,6 +214,9 @@ set this you must also set the server's secret key using the
 ZMQ_CURVE_SECRETKEY option. A server socket does not need to know
 its own public key.
 
+If the socket has CRYPT keys this option has the same effect as ZMQ_CRYPT_SERVER,
+and a value of '0' does not reset the socket security to NULL.
+
 [horizontal]
 Option value type:: int
 Option value unit:: 0, 1
@@ -238,6 +241,68 @@ Option value type:: binary data or Z85 text string
 Option value size:: 32 or 41
 Default value:: NULL
 Applicable socket types:: all, when using TCP transport
+
+ZMQ_CRYPT_XWING_PUBLICKEY: Set X-Wing public key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the socket's long term public key for CRYPT, see xref:zmq_crypt.adoc[zmq_crypt].
+This option is not required, since the socket calculates the public key from
+the secret key. If you set it, _zmq_bind()_ and _zmq_connect()_ fail if it does
+not match the secret key, or if there is no secret key. You can provide the key
+as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding
+format and terminated in a null byte. To generate a public/secret key pair, use
+xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair].
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_XWING_SECRETKEY: Set X-Wing secret key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the socket's long term secret key for CRYPT, see xref:zmq_crypt.adoc[zmq_crypt].
+You must set this on CRYPT server sockets. On client sockets it is optional,
+and a client that does not set it is anonymous. You can provide the key as 32
+binary bytes, or as a 40-character string encoded in the Z85 encoding format
+and terminated in a null byte. To generate a public/secret key pair, use
+xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair].
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 32 or 41
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_SERVER: Set CRYPT server role
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Defines whether the socket will act as server for CRYPT, see
+xref:zmq_crypt.adoc[zmq_crypt]. A value of '1' means the socket will act as
+CRYPT server. A value of '0' means the socket will act as CRYPT client. You must
+also set the server's secret key using the ZMQ_CRYPT_XWING_SECRETKEY option. A
+socket that also has CURVE keys has the same role for CURVE.
+
+[horizontal]
+Option value type:: int
+Option value unit:: 0, 1
+Default value:: 0
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_XWING_SERVERKEY: Set X-Wing server key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Sets the long term public key of the server for CRYPT. You must set this on
+CRYPT client sockets, see xref:zmq_crypt.adoc[zmq_crypt]. You can provide the key
+as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding
+format and terminated in a null byte.
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
 
 ZMQ_DISCONNECT_MSG: set a disconnect message that the socket will generate when accepted peer disconnect
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -511,6 +576,10 @@ ZMQ_MAXMSGSIZE: Maximum acceptable inbound message size
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Limits the size of the inbound message. If a peer sends a message larger than
 ZMQ_MAXMSGSIZE it is disconnected. Value of -1 means 'no limit'.
+
+The limit also applies to the commands of the security handshake. If the socket
+uses CRYPT, the limit cannot be lower than 4096 bytes, see
+xref:zmq_crypt.adoc[zmq_crypt].
 
 [horizontal]
 Option value type:: int64_t

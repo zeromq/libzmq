@@ -6,8 +6,13 @@
 #include <set>
 
 #include "options.hpp"
+#include "crypt_tools.hpp"
 #include "err.hpp"
 #include "macros.hpp"
+
+#if defined ZMQ_USE_LIBSODIUM
+#include "sodium.h"
+#endif
 
 #ifndef ZMQ_HAVE_WINDOWS
 #include <net/if.h>
@@ -204,6 +209,11 @@ zmq::options_t::options_t () :
     tcp_keepalive_intvl (-1),
     mechanism (ZMQ_NULL),
     as_server (0),
+    curve_public_key_set (false),
+    curve_secret_key_set (false),
+    curve_server_key_set (false),
+    crypt_server (false),
+    crypt_secret_key_set (false),
     gss_principal_nt (ZMQ_GSSAPI_NT_HOSTBASED),
     gss_service_principal_nt (ZMQ_GSSAPI_NT_HOSTBASED),
     gss_plaintext (false),
@@ -240,6 +250,7 @@ zmq::options_t::options_t () :
     norm_push_enable (false),
     busy_poll (0)
 {
+    memset (crypt_secret_key, 0, CRYPT_SECRETKEYSIZE);
     memset (curve_public_key, 0, CURVE_KEYSIZE);
     memset (curve_secret_key, 0, CURVE_KEYSIZE);
     memset (curve_server_key, 0, CURVE_KEYSIZE);
@@ -251,14 +262,58 @@ zmq::options_t::options_t () :
 #endif
 }
 
+//  The compiler must not remove this, although the memory is not used again.
+static void erase (void *data_, size_t size_)
+{
+#if defined ZMQ_USE_LIBSODIUM
+    sodium_memzero (data_, size_);
+#else
+    volatile unsigned char *octet = static_cast<unsigned char *> (data_);
+    while (size_--)
+        *octet++ = 0;
+#endif
+}
+
+zmq::options_t::~options_t ()
+{
+    erase (curve_secret_key, sizeof curve_secret_key);
+    erase (crypt_secret_key, sizeof crypt_secret_key);
+    if (!plain_password.empty ())
+        erase (&plain_password[0], plain_password.size ());
+}
+
+#ifdef ZMQ_HAVE_CRYPT
+static bool uses_crypt (const zmq::options_t &options_)
+{
+    return options_.crypt_server || options_.crypt_secret_key_set
+           || !options_.crypt_public_key.empty ()
+           || !options_.crypt_server_key.empty ();
+}
+#endif
+
+//  Setting a CURVE key or ZMQ_CURVE_SERVER must not depend on whether this is
+//  done before or after setting the CRYPT options.
+static int curve_mechanism (const zmq::options_t &options_)
+{
+#ifdef ZMQ_HAVE_CRYPT
+    if (uses_crypt (options_))
+        return ZMQ_CRYPT;
+#else
+    LIBZMQ_UNUSED (options_);
+#endif
+    return ZMQ_CURVE;
+}
+
 int zmq::options_t::set_curve_key (uint8_t *destination_,
+                                   bool *is_set_,
                                    const void *optval_,
                                    size_t optvallen_)
 {
     switch (optvallen_) {
         case CURVE_KEYSIZE:
             memcpy (destination_, optval_, optvallen_);
-            mechanism = ZMQ_CURVE;
+            *is_set_ = true;
+            mechanism = curve_mechanism (*this);
             return 0;
 
         case CURVE_KEYSIZE_Z85 + 1: {
@@ -266,7 +321,8 @@ int zmq::options_t::set_curve_key (uint8_t *destination_,
                                  optvallen_);
 
             if (zmq_z85_decode (destination_, s.c_str ())) {
-                mechanism = ZMQ_CURVE;
+                *is_set_ = true;
+                mechanism = curve_mechanism (*this);
                 return 0;
             }
             break;
@@ -278,7 +334,8 @@ int zmq::options_t::set_curve_key (uint8_t *destination_,
                     optvallen_);
             z85_key[CURVE_KEYSIZE_Z85] = 0;
             if (zmq_z85_decode (destination_, z85_key)) {
-                mechanism = ZMQ_CURVE;
+                *is_set_ = true;
+                mechanism = curve_mechanism (*this);
                 return 0;
             }
             break;
@@ -288,6 +345,113 @@ int zmq::options_t::set_curve_key (uint8_t *destination_,
     }
     return -1;
 }
+
+bool zmq::options_t::supports_curve () const
+{
+#ifdef ZMQ_HAVE_CRYPT
+    if (mechanism == ZMQ_CRYPT)
+        return as_server ? curve_secret_key_set
+                         : curve_public_key_set && curve_secret_key_set
+                             && curve_server_key_set;
+#endif
+    return mechanism == ZMQ_CURVE;
+}
+
+int zmq::options_t::check_crypt_keys ()
+{
+#ifdef ZMQ_HAVE_CRYPT
+    if (mechanism != ZMQ_CRYPT)
+        return 0;
+
+    bool valid = as_server ? crypt_secret_key_set
+                           : crypt_server_key.size () == CRYPT_PUBLICKEYSIZE;
+
+    //  A public key is useless without its secret key
+    if (!crypt_public_key.empty () && !crypt_secret_key_set)
+        valid = false;
+
+    if (valid && !as_server)
+        valid = crypt_is_valid_public_key (&crypt_server_key[0]);
+
+    if (valid && crypt_secret_key_set) {
+        crypt_own_public_key.resize (CRYPT_PUBLICKEYSIZE);
+        valid =
+          zmq::crypt_public_key (&crypt_own_public_key[0], crypt_secret_key)
+            == 0
+          && (crypt_public_key.empty ()
+              || crypt_public_key == crypt_own_public_key);
+    }
+
+    if (!valid) {
+        errno = EINVAL;
+        return -1;
+    }
+#endif
+    return 0;
+}
+
+#ifdef ZMQ_HAVE_CRYPT
+//  Reads a key in binary format, or in Z85 format with a terminating null.
+//  Returns false, and does not change destination_, if the key is not valid.
+static bool read_crypt_key (uint8_t *destination_,
+                            size_t key_size_,
+                            const void *optval_,
+                            size_t optvallen_)
+{
+    if (!optval_)
+        return false;
+    if (optvallen_ == key_size_) {
+        memcpy (destination_, optval_, key_size_);
+        return true;
+    }
+    const size_t z85_size = key_size_ * 5 / 4;
+    const char *const z85_key = static_cast<const char *> (optval_);
+    if (optvallen_ != z85_size + 1 || z85_key[z85_size] != 0
+        || strlen (z85_key) != z85_size)
+        return false;
+
+    std::vector<uint8_t> key (key_size_);
+    const bool valid = zmq_z85_decode (&key[0], z85_key) != NULL;
+    if (valid)
+        memcpy (destination_, &key[0], key_size_);
+    sodium_memzero (&key[0], key_size_);
+    return valid;
+}
+
+static bool set_crypt_public_key (std::vector<uint8_t> *destination_,
+                                  const void *optval_,
+                                  size_t optvallen_)
+{
+    std::vector<uint8_t> key (CRYPT_PUBLICKEYSIZE);
+    if (!read_crypt_key (&key[0], key.size (), optval_, optvallen_))
+        return false;
+    destination_->swap (key);
+    return true;
+}
+
+//  Returns false if the CRYPT handshake would fail with this ZMQ_MAXMSGSIZE.
+static bool is_crypt_max_msg_size (int64_t maxmsgsize_)
+{
+    return maxmsgsize_ < 0
+           || maxmsgsize_ >= static_cast<int64_t> (zmq::crypt_min_max_msg_size);
+}
+
+static int do_getsockopt_crypt_key (void *const optval_,
+                                    const size_t *const optvallen_,
+                                    const uint8_t *key_,
+                                    size_t key_size_)
+{
+    if (key_ && *optvallen_ == key_size_) {
+        memcpy (optval_, key_, key_size_);
+        return 0;
+    }
+    if (key_ && *optvallen_ == key_size_ * 5 / 4 + 1) {
+        zmq_z85_encode (static_cast<char *> (optval_), key_, key_size_);
+        return 0;
+    }
+    return sockopt_invalid ();
+}
+#endif
 
 const int deciseconds_per_millisecond = 100;
 
@@ -415,6 +579,17 @@ int zmq::options_t::setsockopt (int option_,
             break;
 
         case ZMQ_MAXMSGSIZE:
+#ifdef ZMQ_HAVE_CRYPT
+            if (uses_crypt (*this)) {
+                int64_t size = -1;
+                if (do_setsockopt (optval_, optvallen_, &size) == 0
+                    && is_crypt_max_msg_size (size)) {
+                    maxmsgsize = size;
+                    return 0;
+                }
+                break;
+            }
+#endif
             return do_setsockopt (optval_, optvallen_, &maxmsgsize);
 
         case ZMQ_MULTICAST_HOPS:
@@ -598,25 +773,33 @@ int zmq::options_t::setsockopt (int option_,
         case ZMQ_CURVE_SERVER:
             if (is_int && (value == 0 || value == 1)) {
                 as_server = value;
-                mechanism = value ? ZMQ_CURVE : ZMQ_NULL;
+                mechanism = curve_mechanism (*this);
+                if (!value && mechanism == ZMQ_CURVE)
+                    mechanism = ZMQ_NULL;
                 return 0;
             }
             break;
 
         case ZMQ_CURVE_PUBLICKEY:
-            if (0 == set_curve_key (curve_public_key, optval_, optvallen_)) {
+            if (0
+                == set_curve_key (curve_public_key, &curve_public_key_set,
+                                  optval_, optvallen_)) {
                 return 0;
             }
             break;
 
         case ZMQ_CURVE_SECRETKEY:
-            if (0 == set_curve_key (curve_secret_key, optval_, optvallen_)) {
+            if (0
+                == set_curve_key (curve_secret_key, &curve_secret_key_set,
+                                  optval_, optvallen_)) {
                 return 0;
             }
             break;
 
         case ZMQ_CURVE_SERVERKEY:
-            if (0 == set_curve_key (curve_server_key, optval_, optvallen_)) {
+            if (0
+                == set_curve_key (curve_server_key, &curve_server_key_set,
+                                  optval_, optvallen_)) {
                 as_server = 0;
                 return 0;
             }
@@ -770,6 +953,55 @@ int zmq::options_t::setsockopt (int option_,
         case ZMQ_MULTICAST_LOOP:
             return do_setsockopt_int_as_bool_relaxed (optval_, optvallen_,
                                                       &multicast_loop);
+
+#ifdef ZMQ_HAVE_CRYPT
+        //  A socket has one role, also if it uses both CURVE and CRYPT.
+        case ZMQ_CRYPT_SERVER:
+            if (is_int && (value == 0 || value == 1)
+                && (!value || is_crypt_max_msg_size (maxmsgsize))) {
+                as_server = value;
+                crypt_server = value != 0;
+                if (uses_crypt (*this))
+                    mechanism = ZMQ_CRYPT;
+                else if (mechanism == ZMQ_CRYPT)
+                    mechanism = curve_public_key_set || curve_secret_key_set
+                                    || curve_server_key_set
+                                  ? ZMQ_CURVE
+                                  : ZMQ_NULL;
+                return 0;
+            }
+            break;
+
+        case ZMQ_CRYPT_XWING_PUBLICKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && set_crypt_public_key (&crypt_public_key, optval_,
+                                         optvallen_)) {
+                mechanism = ZMQ_CRYPT;
+                return 0;
+            }
+            break;
+
+        case ZMQ_CRYPT_XWING_SECRETKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && read_crypt_key (crypt_secret_key, CRYPT_SECRETKEYSIZE,
+                                   optval_, optvallen_)) {
+                crypt_secret_key_set = true;
+                mechanism = ZMQ_CRYPT;
+                return 0;
+            }
+            break;
+
+        case ZMQ_CRYPT_XWING_SERVERKEY:
+            if (is_crypt_max_msg_size (maxmsgsize)
+                && set_crypt_public_key (&crypt_server_key, optval_,
+                                         optvallen_)) {
+                as_server = 0;
+                crypt_server = false;
+                mechanism = ZMQ_CRYPT;
+                return 0;
+            }
+            break;
+#endif
 
 #ifdef ZMQ_BUILD_DRAFT_API
         case ZMQ_IN_BATCH_SIZE:
@@ -1183,7 +1415,7 @@ int zmq::options_t::getsockopt (int option_,
 #ifdef ZMQ_HAVE_CURVE
         case ZMQ_CURVE_SERVER:
             if (is_int) {
-                *value = as_server && mechanism == ZMQ_CURVE;
+                *value = as_server && mechanism == curve_mechanism (*this);
                 return 0;
             }
             break;
@@ -1310,6 +1542,33 @@ int zmq::options_t::getsockopt (int option_,
                 return 0;
             }
             break;
+
+#ifdef ZMQ_HAVE_CRYPT
+        case ZMQ_CRYPT_SERVER:
+            if (is_int) {
+                *value = as_server && mechanism == ZMQ_CRYPT;
+                return 0;
+            }
+            break;
+
+        case ZMQ_CRYPT_XWING_PUBLICKEY:
+            return do_getsockopt_crypt_key (
+              optval_, optvallen_,
+              crypt_public_key.empty () ? NULL : &crypt_public_key[0],
+              CRYPT_PUBLICKEYSIZE);
+
+        case ZMQ_CRYPT_XWING_SECRETKEY:
+            return do_getsockopt_crypt_key (
+              optval_, optvallen_,
+              crypt_secret_key_set ? crypt_secret_key : NULL,
+              CRYPT_SECRETKEYSIZE);
+
+        case ZMQ_CRYPT_XWING_SERVERKEY:
+            return do_getsockopt_crypt_key (
+              optval_, optvallen_,
+              crypt_server_key.empty () ? NULL : &crypt_server_key[0],
+              CRYPT_PUBLICKEYSIZE);
+#endif
 
 #ifdef ZMQ_BUILD_DRAFT_API
         case ZMQ_ROUTER_NOTIFY:

@@ -22,7 +22,8 @@ class curve_server_t ZMQ_FINAL : public zap_client_common_handshake_t,
     curve_server_t (session_base_t *session_,
                     const std::string &peer_address_,
                     const options_t &options_,
-                    const bool downgrade_sub_);
+                    const bool downgrade_sub_,
+                    const bool crypt_fallback_);
     ~curve_server_t ();
 
     // mechanism implementation
@@ -46,6 +47,9 @@ class curve_server_t ZMQ_FINAL : public zap_client_common_handshake_t,
 
     //  Key used to produce cookie
     uint8_t _cookie_key[crypto_secretbox_KEYBYTES];
+
+    //  True if the socket has CRYPT keys, and uses CURVE for this peer
+    const bool _crypt_fallback;
 
     int process_hello (msg_t *msg_);
     int produce_welcome (msg_t *msg_);

@@ -1,0 +1,19 @@
+{
+  "name": "curve-keygen-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generates CURVE and CRYPT keys for ZeroMQ in the browser",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.2",
+    "@noble/post-quantum": "0.8.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

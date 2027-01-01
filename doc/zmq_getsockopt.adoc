@@ -136,6 +136,60 @@ Default value:: null
 Applicable socket types:: all, when using TCP transport
 
 
+ZMQ_CRYPT_XWING_PUBLICKEY: Retrieve current X-Wing public key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT public key that was set for the socket. You can provide either
+a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
+retrieve the key as a 1520-character string in Z85 format and one null byte. The
+call fails with 'EINVAL' if the key was not set.
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_XWING_SECRETKEY: Retrieve current X-Wing secret key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT secret key that was set for the socket. You can provide either
+a 32 byte buffer, to retrieve the binary key value, or a 41 byte buffer, to
+retrieve the key as a 40-character string in Z85 format and one null byte. The
+call fails with 'EINVAL' if the key was not set.
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 32 or 41
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_SERVER: Retrieve current CRYPT server role
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Returns whether the socket acts as server for CRYPT, see
+xref:zmq_crypt.adoc[zmq_crypt].
+
+[horizontal]
+Option value type:: int
+Option value unit:: 0, 1
+Default value:: 0
+Applicable socket types:: all, when using TCP or IPC transports
+
+
+ZMQ_CRYPT_XWING_SERVERKEY: Retrieve current X-Wing server key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Retrieves the CRYPT server key that was set for the socket. You can provide either
+a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
+retrieve the key as a 1520-character string in Z85 format and one null byte. The
+call fails with 'EINVAL' if the key was not set.
+
+[horizontal]
+Option value type:: binary data or Z85 text string
+Option value size:: 1216 or 1521
+Default value:: NULL
+Applicable socket types:: all, when using TCP or IPC transports
+
+
 ZMQ_EVENTS: Retrieve socket event state
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 The 'ZMQ_EVENTS' option shall retrieve the event state for the specified
@@ -425,7 +479,7 @@ for the socket.
 
 [horizontal]
 Option value type:: int
-Option value unit:: ZMQ_NULL, ZMQ_PLAIN, ZMQ_CURVE, or ZMQ_GSSAPI
+Option value unit:: ZMQ_NULL, ZMQ_PLAIN, ZMQ_CURVE, ZMQ_GSSAPI, or ZMQ_CRYPT
 Default value:: ZMQ_NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
