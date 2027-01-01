@@ -256,7 +256,7 @@ int zmq_curve_public (char *z85_public_key_, const char *z85_secret_key_)
 //  Returns 0 on success, -1 on failure, setting errno.
 //  Sets errno = ENOTSUP if CRYPT is not available.
 
-int zmq_crypt_keypair (char *z85_public_key_, char *z85_secret_key_)
+int zmq_crypt_xwing_keypair (char *z85_public_key_, char *z85_secret_key_)
 {
 #if defined(ZMQ_HAVE_CRYPT)
     uint8_t public_key[crypto_kem_xwing_PUBLICKEYBYTES];
@@ -286,7 +286,7 @@ int zmq_crypt_keypair (char *z85_public_key_, char *z85_secret_key_)
 //  Sets errno = EINVAL if the private key is not valid.
 //  Sets errno = ENOTSUP if CRYPT is not available.
 
-int zmq_crypt_public (char *z85_public_key_, const char *z85_secret_key_)
+int zmq_crypt_xwing_public (char *z85_public_key_, const char *z85_secret_key_)
 {
 #if defined(ZMQ_HAVE_CRYPT)
     uint8_t public_key[crypto_kem_xwing_PUBLICKEYBYTES];

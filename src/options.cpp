@@ -972,7 +972,7 @@ int zmq::options_t::setsockopt (int option_,
             }
             break;
 
-        case ZMQ_CRYPT_PUBLICKEY:
+        case ZMQ_CRYPT_XWING_PUBLICKEY:
             if (is_crypt_max_msg_size (maxmsgsize)
                 && set_crypt_public_key (&crypt_public_key, optval_,
                                          optvallen_)) {
@@ -981,7 +981,7 @@ int zmq::options_t::setsockopt (int option_,
             }
             break;
 
-        case ZMQ_CRYPT_SECRETKEY:
+        case ZMQ_CRYPT_XWING_SECRETKEY:
             if (is_crypt_max_msg_size (maxmsgsize)
                 && read_crypt_key (crypt_secret_key, CRYPT_SECRETKEYSIZE,
                                    optval_, optvallen_)) {
@@ -991,7 +991,7 @@ int zmq::options_t::setsockopt (int option_,
             }
             break;
 
-        case ZMQ_CRYPT_SERVERKEY:
+        case ZMQ_CRYPT_XWING_SERVERKEY:
             if (is_crypt_max_msg_size (maxmsgsize)
                 && set_crypt_public_key (&crypt_server_key, optval_,
                                          optvallen_)) {
@@ -1551,19 +1551,19 @@ int zmq::options_t::getsockopt (int option_,
             }
             break;
 
-        case ZMQ_CRYPT_PUBLICKEY:
+        case ZMQ_CRYPT_XWING_PUBLICKEY:
             return do_getsockopt_crypt_key (
               optval_, optvallen_,
               crypt_public_key.empty () ? NULL : &crypt_public_key[0],
               CRYPT_PUBLICKEYSIZE);
 
-        case ZMQ_CRYPT_SECRETKEY:
+        case ZMQ_CRYPT_XWING_SECRETKEY:
             return do_getsockopt_crypt_key (
               optval_, optvallen_,
               crypt_secret_key_set ? crypt_secret_key : NULL,
               CRYPT_SECRETKEYSIZE);
 
-        case ZMQ_CRYPT_SERVERKEY:
+        case ZMQ_CRYPT_XWING_SERVERKEY:
             return do_getsockopt_crypt_key (
               optval_, optvallen_,
               crypt_server_key.empty () ? NULL : &crypt_server_key[0],

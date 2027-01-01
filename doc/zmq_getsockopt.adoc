@@ -136,8 +136,8 @@ Default value:: null
 Applicable socket types:: all, when using TCP transport
 
 
-ZMQ_CRYPT_PUBLICKEY: Retrieve current CRYPT public key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_PUBLICKEY: Retrieve current X-Wing public key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Retrieves the CRYPT public key that was set for the socket. You can provide either
 a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
 retrieve the key as a 1520-character string in Z85 format and one null byte. The
@@ -150,8 +150,8 @@ Default value:: NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CRYPT_SECRETKEY: Retrieve current CRYPT secret key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_SECRETKEY: Retrieve current X-Wing secret key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Retrieves the CRYPT secret key that was set for the socket. You can provide either
 a 32 byte buffer, to retrieve the binary key value, or a 41 byte buffer, to
 retrieve the key as a 40-character string in Z85 format and one null byte. The
@@ -176,8 +176,8 @@ Default value:: 0
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CRYPT_SERVERKEY: Retrieve current CRYPT server key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_SERVERKEY: Retrieve current X-Wing server key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Retrieves the CRYPT server key that was set for the socket. You can provide either
 a 1216 byte buffer, to retrieve the binary key value, or a 1521 byte buffer, to
 retrieve the key as a 1520-character string in Z85 format and one null byte. The

@@ -68,7 +68,7 @@ static void generate (keys_t *keys_)
     TEST_ASSERT_SUCCESS_ERRNO (
       zmq_curve_keypair (keys_->public_key, keys_->secret_key));
     TEST_ASSERT_SUCCESS_ERRNO (
-      zmq_crypt_keypair (keys_->public_key2, keys_->secret_key2));
+      zmq_crypt_xwing_keypair (keys_->public_key2, keys_->secret_key2));
 }
 
 static void set_string (void *socket_, int option_, const char *value_)
@@ -91,16 +91,19 @@ static void configure_server (void *socket_, int mechanisms_)
     if (mechanisms_ & curve_key)
         set_string (socket_, ZMQ_CURVE_SECRETKEY, server_keys.secret_key);
     if (mechanisms_ & crypt_key)
-        set_string (socket_, ZMQ_CRYPT_SECRETKEY, server_keys.secret_key2);
+        set_string (socket_, ZMQ_CRYPT_XWING_SECRETKEY,
+                    server_keys.secret_key2);
 }
 
 static void configure_client (void *socket_, int mechanisms_)
 {
     set_int (socket_, ZMQ_LINGER, 0);
     if (mechanisms_ & crypt_key) {
-        set_string (socket_, ZMQ_CRYPT_SERVERKEY, server_keys.public_key2);
+        set_string (socket_, ZMQ_CRYPT_XWING_SERVERKEY,
+                    server_keys.public_key2);
         if (!(mechanisms_ & anonymous))
-            set_string (socket_, ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2);
+            set_string (socket_, ZMQ_CRYPT_XWING_SECRETKEY,
+                        client_keys.secret_key2);
     }
     if (mechanisms_ & curve_key) {
         set_string (socket_, ZMQ_CURVE_SERVERKEY, server_keys.public_key);
@@ -255,11 +258,11 @@ static void test_key_option (int option_, const char *z85_, size_t size_)
 
 void test_options ()
 {
-    test_key_option (ZMQ_CRYPT_PUBLICKEY, client_keys.public_key2,
+    test_key_option (ZMQ_CRYPT_XWING_PUBLICKEY, client_keys.public_key2,
                      public_key_size);
-    test_key_option (ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2,
+    test_key_option (ZMQ_CRYPT_XWING_SECRETKEY, client_keys.secret_key2,
                      secret_key_size);
-    test_key_option (ZMQ_CRYPT_SERVERKEY, client_keys.public_key2,
+    test_key_option (ZMQ_CRYPT_XWING_SERVERKEY, client_keys.public_key2,
                      public_key_size);
 }
 
@@ -300,7 +303,7 @@ void test_server_option ()
 
     //  A socket that has the key of a server is a client
     set_int (socket, ZMQ_CRYPT_SERVER, 1);
-    set_string (socket, ZMQ_CRYPT_SERVERKEY, server_keys.public_key2);
+    set_string (socket, ZMQ_CRYPT_XWING_SERVERKEY, server_keys.public_key2);
     expect_int (socket, ZMQ_CRYPT_SERVER, 0);
     expect_int (socket, ZMQ_MECHANISM, ZMQ_CRYPT);
     test_context_socket_close (socket);
@@ -321,11 +324,12 @@ void test_keypair ()
 {
     char public_key[z85_public_key_size];
     TEST_ASSERT_SUCCESS_ERRNO (
-      zmq_crypt_public (public_key, client_keys.secret_key2));
+      zmq_crypt_xwing_public (public_key, client_keys.secret_key2));
     TEST_ASSERT_EQUAL_STRING (client_keys.public_key2, public_key);
-    TEST_ASSERT_FAILURE_ERRNO (EINVAL, zmq_crypt_public (public_key, "short"));
+    TEST_ASSERT_FAILURE_ERRNO (EINVAL,
+                               zmq_crypt_xwing_public (public_key, "short"));
     TEST_ASSERT_FAILURE_ERRNO (
-      EINVAL, zmq_crypt_public (public_key, client_keys.public_key2));
+      EINVAL, zmq_crypt_xwing_public (public_key, client_keys.public_key2));
 }
 
 //  zmq_bind and zmq_connect must fail if the keys are not complete, or do not
@@ -384,11 +388,11 @@ void test_key_validation ()
                             client_keys.secret_key);
             }
             if (c.public_key)
-                set_string (socket, ZMQ_CRYPT_PUBLICKEY, c.public_key);
+                set_string (socket, ZMQ_CRYPT_XWING_PUBLICKEY, c.public_key);
             if (c.server_key)
-                set_string (socket, ZMQ_CRYPT_SERVERKEY, c.server_key);
+                set_string (socket, ZMQ_CRYPT_XWING_SERVERKEY, c.server_key);
             if (c.secret_key)
-                set_string (socket, ZMQ_CRYPT_SECRETKEY, c.secret_key);
+                set_string (socket, ZMQ_CRYPT_XWING_SECRETKEY, c.secret_key);
             if (variant == 2) {
                 set_string (socket, ZMQ_CURVE_SERVERKEY,
                             server_keys.public_key);
@@ -538,7 +542,7 @@ void test_two_clients ()
 void test_wrong_server_key ()
 {
     pair_t pair (crypt_key, crypt_key);
-    set_string (pair.client, ZMQ_CRYPT_SERVERKEY, other_keys.public_key2);
+    set_string (pair.client, ZMQ_CRYPT_XWING_SERVERKEY, other_keys.public_key2);
     pair.bind ();
     pair.connect ();
     expect_event (pair.server_mon, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL,
@@ -568,9 +572,9 @@ void test_max_msg_size_option ()
     {
         int option;
         const char *key;
-    } options[] = {{ZMQ_CRYPT_PUBLICKEY, client_keys.public_key2},
-                   {ZMQ_CRYPT_SECRETKEY, client_keys.secret_key2},
-                   {ZMQ_CRYPT_SERVERKEY, server_keys.public_key2}};
+    } options[] = {{ZMQ_CRYPT_XWING_PUBLICKEY, client_keys.public_key2},
+                   {ZMQ_CRYPT_XWING_SECRETKEY, client_keys.secret_key2},
+                   {ZMQ_CRYPT_XWING_SERVERKEY, server_keys.public_key2}};
     for (size_t i = 0; i < sizeof options / sizeof options[0]; ++i) {
         const int option = options[i].option;
         const char *const key = options[i].key;

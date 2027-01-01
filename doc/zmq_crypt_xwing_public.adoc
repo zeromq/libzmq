@@ -1,16 +1,16 @@
-= zmq_crypt_public(3)
+= zmq_crypt_xwing_public(3)
 
 
 == NAME
-zmq_crypt_public - derive the CRYPT public key from a private key
+zmq_crypt_xwing_public - derive the X-Wing public key for CRYPT from a private key
 
 
 == SYNOPSIS
-*int zmq_crypt_public (char *z85_public_key, const char *z85_secret_key);*
+*int zmq_crypt_xwing_public (char *z85_public_key, const char *z85_secret_key);*
 
 
 == DESCRIPTION
-The _zmq_crypt_public()_ function shall derive the public key from a
+The _zmq_crypt_xwing_public()_ function shall derive the public key from a
 private key. In z85_secret_key the caller shall provide the private key, as a
 40-character string. The function will store the public key in z85_public_key,
 which must be at least 1521 octets large. The keys are encoded using
@@ -18,7 +18,7 @@ xref:zmq_z85_encode.adoc[zmq_z85_encode].
 
 
 == RETURN VALUE
-The _zmq_crypt_public()_ function shall return 0 if successful, else it
+The _zmq_crypt_xwing_public()_ function shall return 0 if successful, else it
 shall return `-1` and set 'errno' to one of the values defined below.
 
 
@@ -34,17 +34,17 @@ The libzmq library was not built with libsodium 1.0.22 or newer.
 ----
 char public_key [1521];
 char secret_key [41];
-int rc = zmq_crypt_keypair (public_key, secret_key);
+int rc = zmq_crypt_xwing_keypair (public_key, secret_key);
 assert (rc == 0);
 char derived_public [1521];
-rc = zmq_crypt_public (derived_public, secret_key);
+rc = zmq_crypt_xwing_public (derived_public, secret_key);
 assert (rc == 0);
 assert (!strcmp (derived_public, public_key));
 ----
 
 
 == SEE ALSO
-* xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair]
+* xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair]
 * xref:zmq_z85_encode.adoc[zmq_z85_encode]
 * xref:zmq_z85_decode.adoc[zmq_z85_decode]
 * xref:zmq_crypt.adoc[zmq_crypt]

@@ -24,18 +24,18 @@ A socket using CRYPT can be either client or server, at any moment, but
 not both. The role is independent of bind/connect direction.
 
 To become a CRYPT server, the application sets the ZMQ_CRYPT_SERVER option on
-the socket, and then sets the ZMQ_CRYPT_SECRETKEY option to provide the socket
-with its long-term secret key.
+the socket, and then sets the ZMQ_CRYPT_XWING_SECRETKEY option to provide the
+socket with its long-term secret key.
 
-To become a CRYPT client, the application sets the ZMQ_CRYPT_SERVERKEY option
-with the long-term public key of the server.
+To become a CRYPT client, the application sets the ZMQ_CRYPT_XWING_SERVERKEY
+option with the long-term public key of the server.
 
-A client that has its own long-term key also sets the ZMQ_CRYPT_SECRETKEY
+A client that has its own long-term key also sets the ZMQ_CRYPT_XWING_SECRETKEY
 option. The server can then authenticate the client using its public key. A
 client that does not set this option is anonymous.
 
 A socket calculates its own public key from its secret key. An application may
-also set the ZMQ_CRYPT_PUBLICKEY option, to verify that the keys match.
+also set the ZMQ_CRYPT_XWING_PUBLICKEY option, to verify that the keys match.
 
 The _zmq_bind()_ and _zmq_connect()_ functions fail with 'EINVAL' if a key that
 the role needs is missing, if there is a public key without its secret key, or
@@ -47,6 +47,9 @@ A suite defines the algorithms that protect a connection, and how the peers
 authenticate each other. The client offers the suites that it supports, and the
 server chooses one of these. This version of libzmq supports one suite,
 "XWING-KEY", so there is no option to configure this.
+
+This suite uses X-Wing keys. The names of the key options start with
+ZMQ_CRYPT_XWING, since other suites may need another type of key.
 
 
 == MESSAGE SIZE LIMIT
@@ -115,8 +118,8 @@ A public key is either 1216 bytes of binary data, or 1520 characters encoded
 using the Z85 algorithm defined by http://rfc.zeromq.org/spec:32. A secret key
 is either 32 bytes of binary data, or 40 characters.
 
-To generate a key pair, use xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair], or
-the command _curve_keygen --crypt_.
+To generate a key pair, use
+xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair], or the command _curve_keygen --crypt_.
 
 
 == EXAMPLE
@@ -124,19 +127,19 @@ the command _curve_keygen --crypt_.
 ----
 int as_server = 1;
 zmq_setsockopt (server, ZMQ_CRYPT_SERVER, &as_server, sizeof as_server);
-zmq_setsockopt (server, ZMQ_CRYPT_SECRETKEY, server_secret, 41);
+zmq_setsockopt (server, ZMQ_CRYPT_XWING_SECRETKEY, server_secret, 41);
 int rc = zmq_bind (server, "tcp://*:5555");
 assert (rc == 0);
 
-zmq_setsockopt (client, ZMQ_CRYPT_SERVERKEY, server_public, 1521);
+zmq_setsockopt (client, ZMQ_CRYPT_XWING_SERVERKEY, server_public, 1521);
 rc = zmq_connect (client, "tcp://localhost:5555");
 assert (rc == 0);
 ----
 
 
 == SEE ALSO
-* xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair]
-* xref:zmq_crypt_public.adoc[zmq_crypt_public]
+* xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair]
+* xref:zmq_crypt_xwing_public.adoc[zmq_crypt_xwing_public]
 * xref:zmq_setsockopt.adoc[zmq_setsockopt]
 * xref:zmq_curve.adoc[zmq_curve]
 * xref:zmq.adoc[zmq]

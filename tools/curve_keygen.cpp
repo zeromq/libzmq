@@ -10,7 +10,7 @@ static int generate_crypt ()
 {
     char public_key[1521];
     char secret_key[41];
-    if (zmq_crypt_keypair (public_key, secret_key)) {
+    if (zmq_crypt_xwing_keypair (public_key, secret_key)) {
         if (zmq_errno () == ENOTSUP)
             puts ("To generate CRYPT keys, please install libsodium 1.0.22 or "
                   "newer and then rebuild libzmq with CRYPT enabled.");
@@ -27,10 +27,10 @@ static int generate_crypt ()
 
 int main (int argc, char *argv[])
 {
-    if (argc == 2 && strcmp (argv[1], "--crypt") == 0)
+    if (argc == 2 && strcmp (argv[1], "--xwing") == 0)
         return generate_crypt ();
     if (argc != 1) {
-        printf ("usage: %s [--crypt]\n", argv[0]);
+        printf ("usage: %s [--xwing]\n", argv[0]);
         return 1;
     }
 

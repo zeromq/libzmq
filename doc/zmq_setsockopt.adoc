@@ -242,15 +242,15 @@ Option value size:: 32 or 41
 Default value:: NULL
 Applicable socket types:: all, when using TCP transport
 
-ZMQ_CRYPT_PUBLICKEY: Set CRYPT public key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_PUBLICKEY: Set X-Wing public key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Sets the socket's long term public key for CRYPT, see xref:zmq_crypt.adoc[zmq_crypt].
 This option is not required, since the socket calculates the public key from
 the secret key. If you set it, _zmq_bind()_ and _zmq_connect()_ fail if it does
 not match the secret key, or if there is no secret key. You can provide the key
 as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding
 format and terminated in a null byte. To generate a public/secret key pair, use
-xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair].
+xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair].
 
 [horizontal]
 Option value type:: binary data or Z85 text string
@@ -259,14 +259,14 @@ Default value:: NULL
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CRYPT_SECRETKEY: Set CRYPT secret key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_SECRETKEY: Set X-Wing secret key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Sets the socket's long term secret key for CRYPT, see xref:zmq_crypt.adoc[zmq_crypt].
 You must set this on CRYPT server sockets. On client sockets it is optional,
 and a client that does not set it is anonymous. You can provide the key as 32
 binary bytes, or as a 40-character string encoded in the Z85 encoding format
 and terminated in a null byte. To generate a public/secret key pair, use
-xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair].
+xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair].
 
 [horizontal]
 Option value type:: binary data or Z85 text string
@@ -280,8 +280,8 @@ ZMQ_CRYPT_SERVER: Set CRYPT server role
 Defines whether the socket will act as server for CRYPT, see
 xref:zmq_crypt.adoc[zmq_crypt]. A value of '1' means the socket will act as
 CRYPT server. A value of '0' means the socket will act as CRYPT client. You must
-also set the server's secret key using the ZMQ_CRYPT_SECRETKEY option. A socket
-that also has CURVE keys has the same role for CURVE.
+also set the server's secret key using the ZMQ_CRYPT_XWING_SECRETKEY option. A
+socket that also has CURVE keys has the same role for CURVE.
 
 [horizontal]
 Option value type:: int
@@ -290,8 +290,8 @@ Default value:: 0
 Applicable socket types:: all, when using TCP or IPC transports
 
 
-ZMQ_CRYPT_SERVERKEY: Set CRYPT server key
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ZMQ_CRYPT_XWING_SERVERKEY: Set X-Wing server key for CRYPT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Sets the long term public key of the server for CRYPT. You must set this on
 CRYPT client sockets, see xref:zmq_crypt.adoc[zmq_crypt]. You can provide the key
 as 1216 binary bytes, or as a 1520-character string encoded in the Z85 encoding

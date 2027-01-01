@@ -208,10 +208,10 @@ Post-quantum authentication and encryption::
  * xref:zmq_crypt.adoc[zmq_crypt]
 
 Generate a CRYPT keypair in armored text format::
- * xref:zmq_crypt_keypair.adoc[zmq_crypt_keypair]
+ * xref:zmq_crypt_xwing_keypair.adoc[zmq_crypt_xwing_keypair]
 
 Derive a CRYPT public key from a secret key::
- * xref:zmq_crypt_public.adoc[zmq_crypt_public]
+ * xref:zmq_crypt_xwing_public.adoc[zmq_crypt_xwing_public]
 
 Converting keys to/from armoured text strings::
  * xref:zmq_z85_decode.adoc[zmq_z85_decode]

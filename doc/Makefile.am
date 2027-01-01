@@ -17,7 +17,7 @@ MAN3 = \
     zmq_sendmsg.3 zmq_recvmsg.3 \
     zmq_proxy.3 zmq_proxy_steerable.3 \
     zmq_z85_encode.3 zmq_z85_decode.3 zmq_curve_keypair.3 zmq_curve_public.3 \
-    zmq_crypt_keypair.3 zmq_crypt_public.3 \
+    zmq_crypt_xwing_keypair.3 zmq_crypt_xwing_public.3 \
     zmq_has.3 \
     zmq_timers.3 zmq_poller.3 \
     zmq_atomic_counter_new.3 zmq_atomic_counter_set.3 \
